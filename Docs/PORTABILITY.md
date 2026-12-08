@@ -5,8 +5,10 @@
 | Platform | User interface | Monitoring | Content extraction | Save-panel integration |
 |---|---|---|---|---|
 | macOS 14+ | Native SwiftUI app | FSEvents | PDFKit, Vision OCR, OpenXML, Spotlight, Quick Look, AVFoundation | Accessibility preview + post-save verification |
-| Windows 10/11 | Python Tk app or CLI | Portable stable-file polling | OpenXML, text, optional pypdf and Tesseract OCR | Post-save watched folders |
-| Linux | Python Tk app or CLI | Portable stable-file polling | OpenXML, text, optional pypdf and Tesseract OCR | Post-save watched folders |
+| Windows x64, Linux x86-64, macOS on Apple silicon | Tauri desktop app with bundled Python engine | Filesystem events and scans of selected folders | OpenXML, text, PDF text, optional Tesseract OCR | Post-save watched folders |
+| Windows, Linux, macOS | Python Tk app or CLI | Portable stable-file polling | OpenXML, text, optional pypdf and Tesseract OCR | Post-save watched folders |
+
+See the [desktop installation guide](../CrossPlatform/README.md#installable-desktop-app) for package formats and downloads.
 
 The decision policy is intentionally aligned across implementations: specific-subject hierarchy, low-information filename detection, majority-theme folder profiles, coherence gating, protected project intent, winner-margin abstention, confirmation-only moves, collision protection, and extension preservation.
 

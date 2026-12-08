@@ -4,7 +4,9 @@ This directory contains both the installable Tauri desktop app and the Python cl
 
 ## Installable desktop app
 
-Tagged releases are built on each operating system and published through GitHub Releases. The app includes first-run folder selection, a review queue, editable destinations and filenames, system notifications, launch-at-login, a tray icon, local capability checks, and confirmation-only moves.
+Open the **Assets** list for the version you want. Choose EXE or MSI for Windows x64, AppImage, DEB or RPM for Linux x86-64, or the DMG for the Tauri app on Apple silicon. The optimized release is [100x better (preview.11)](https://github.com/sambringsluck/SavePilot/releases/tag/v1.2.0-preview.11). To reinstall the pre-optimization version, use [preview.10](https://github.com/sambringsluck/SavePilot/releases/tag/v1.2.0-preview.10).
+
+The app includes first-run folder selection, a review queue, editable destinations and filenames, system notifications, launch-at-login, a tray icon, local capability checks, and confirmation-only moves.
 
 To build it locally, install Node.js, current stable Rust, Python 3.10+, and the platform prerequisites listed by Tauri, then run:
 

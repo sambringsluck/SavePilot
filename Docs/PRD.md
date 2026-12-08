@@ -110,6 +110,12 @@ Maintain a private, local-only golden set of user-approved cases such as physics
 - Median and p95 time to first review
 - Extraction success by file type
 
+### 8.4 Evaluation of the 100x better preview
+
+Compare the same files and folder structure on the optimized build (`v1.2.0-preview.11`) and the pre-optimization baseline (`v1.2.0-preview.10`). Count both wrong destinations and missed filings when judging the first suggestion. Report accuracy alongside time to first review, batch scan time, bytes read and peak memory. A graph update measures one stage of the pipeline. User-visible latency needs a separate queue replay.
+
+The preview evaluation includes named-project confusion, shared templates and low-resolution OCR. It reports when keeping a file in place avoids a mistake and when it misses a valid destination. Accuracy on independently labeled personal files remains an open question. See the [paired results, failure cases and reproduction commands](100x-better.md).
+
 ## 9. Acceptance criteria for 1.0
 
 - Clear physics homework and textbooks prefer `物理` over `学习`.

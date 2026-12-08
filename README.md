@@ -9,27 +9,28 @@ SavePilot 是一个本地优先的智能保存与文件归类工具：它监测�
 
 > 当前是开发者预览版。核心整理流程、权限检测、安全移动与回归测试已可用；面向普通消费者的 macOS 免警告安装包仍需要 Apple Developer ID 签名与公证。
 
-预览安装包可从 [GitHub Releases](https://github.com/sambringsluck/SavePilot/releases) 下载。它会明确标记为 Pre-release；由于尚未接入 Apple Developer ID，首次打开仍可能出现 Gatekeeper 提示，升级构建后也可能需要重新授予辅助功能权限。
+## 下载安装包
+
+| 版本 | GitHub Release（全部平台） | Mac 原生应用（Apple 芯片） | Windows x64 安装程序 |
+|---|---|---|---|
+| **优化后 · 100x better** | [v1.2.0-preview.11](https://github.com/sambringsluck/SavePilot/releases/tag/v1.2.0-preview.11) | [下载 ZIP](https://github.com/sambringsluck/SavePilot/releases/download/v1.2.0-preview.11/SavePilot-macOS.zip) | [下载 EXE](https://github.com/sambringsluck/SavePilot/releases/download/v1.2.0-preview.11/SavePilot_1.2.11_x64-setup.exe) |
+| **优化前 · 回滚版** | [v1.2.0-preview.10](https://github.com/sambringsluck/SavePilot/releases/tag/v1.2.0-preview.10) | [下载 ZIP](https://github.com/sambringsluck/SavePilot/releases/download/v1.2.0-preview.10/SavePilot-macOS.zip) | [下载 EXE](https://github.com/sambringsluck/SavePilot/releases/download/v1.2.0-preview.10/SavePilot_1.2.10_x64-setup.exe) |
+
+Linux x86-64 可在对应版本的 **Assets** 中选择 AppImage、DEB 或 RPM。那里也提供 Windows MSI 和跨平台 macOS 桌面版 DMG。`Source code` 是 GitHub 自动生成的源码压缩包。优化前的 `main` 保存在 `before-100x-better` 分支，对应提交 `beb8234`。
+
+**实测变化。** 在 7 对暖机后的原生队列回放中，从稳定文件进入队列到请求显示首条建议，中位耗时从 954 ms 降到 582 ms（1.64×）。跨平台引擎扫描 10 份文件、60 个已索引目录时，中位耗时从 699 ms 降到 22 ms（32.11×）。在 35 个针对性构造的原生离线归档案例中，首选决策答对数从 16 个升到 35 个。真实用户文件的总体准确率仍待验证。“100x better”是版本名，各项倍率及其测试条件见[对照测试与复现](Docs/100x-better.md)。
 
 ## 快速体验 macOS
 
-系统要求：macOS 14+，并安装 Xcode Command Line Tools。
-
-```bash
-git clone https://github.com/sambringsluck/SavePilot.git
-cd SavePilot
-zsh Scripts/run-self-test.sh
-zsh Scripts/build-app.sh release
-open dist/SavePilot.app
-```
+在运行 macOS 14 或更高版本的 Apple 芯片 Mac 上，下载上表的原生应用 ZIP，解压后将 `SavePilot.app` 拖到“应用程序”并打开。预编译应用可直接使用。首次打开可能出现 Gatekeeper 提示，升级后也可能需要重新授予辅助功能权限。
 
 第一次打开会显示三个默认值：监听桌面与下载、归档到文稿、所有移动必须确认。建议先在设置中选择一个专门的测试归档目录，再放入几份无关紧要的测试文件。辅助功能仅用于识别标准“保存/另存为”面板，不影响落盘后的目录监测。
 
 ## Windows / Linux
 
-新的 Tauri 桌面版会将分类引擎打包进安装程序，普通用户无需安装 Python。GitHub Actions 会分别生成 Windows 安装程序、Linux AppImage/软件包和跨平台 macOS 构建。当前可从源码构建：
+上表中的 Tauri 桌面版安装包已包含分类引擎，普通用户无需安装 Python。
 
-桌面版启动后会静默检查 GitHub Release；只有发现更高版本时才显示“新版本”徽标，用户确认后再下载当前系统对应的安装包。设置中也可以随时手动检查。
+桌面版启动后会静默检查 GitHub Release。发现更高版本时会显示“新版本”徽标，经你确认后下载对应平台的安装包。“设置”也提供手动检查入口。开发者可在源码目录中构建桌面版。
 
 ```bash
 cd CrossPlatform
@@ -90,7 +91,7 @@ sh installers/install-linux.sh
 
 系统要求：macOS 14 或更高版本。
 
-1. 打开 `dist/SavePilot.app`，在菜单栏找到 SavePilot 图标。
+1. 打开安装好的 `SavePilot.app`，在菜单栏找到 SavePilot 图标。从源码构建时，应用位于 `dist/SavePilot.app`。
 2. 在“设置”中选择监听目录与归档根目录。默认监听下载和桌面；也可选择“监听所有个人文件”。该模式永久排除 `~/Library`、隐藏目录、应用包、Photos/Music/TV 等受管理资料库内部文件、废纸篓和开发构建缓存。
 3. 若要识别其他应用的系统保存面板，点击“辅助功能 → 授权”。
 4. “完全磁盘访问”是可选项，仅在你主动加入受保护目录或 macOS 拒绝已选目录时需要。
@@ -108,7 +109,7 @@ macOS 的权限必须由用户在系统设置中明确批准，应用不会也�
 - **DeepSeek API**：可选云端增强，默认模型 `deepseek-flash`。密钥在设置的隐藏输入框中启用，仅在本次运行中使用，退出后自动清除。默认仅发送文件名、类型、实体、目录末级名称和裁剪后的摘要，不上传原文件。
 - **内置本地引擎**：完全离线、无额外依赖。
 
-Apple、Vision、Natural Language、Spotlight 与 Quick Look 路径都在本机执行；Ollama 模式也被限制为本机回环地址。只有主动选择 DeepSeek API 时才会联网，且可选择是否发送最多 4,000 字符的详细内容。
+Apple、Vision、Natural Language、Spotlight 与 Quick Look 在本机处理文件，Ollama 连接本机回环地址。主动选择 DeepSeek API 后，用户可以选择是否发送最多 4,000 字符的详细内容。应用另会连接 GitHub 检查软件更新。
 
 推荐的本地高准确率配置：
 
@@ -162,7 +163,5 @@ open dist/SavePilot.app
 - `SeriesConsensus.swift`：对编号批次文件执行保守的项目级一致性校准。
 - `DocumentRelationshipEngine.swift`：建立跨目录文件关系、识别可复用项目簇，并阻断困难混淆对。
 - `FileMover.swift`：确认移动、冲突保护和撤销。
-
-[100x better 多目标对照测试与复现](Docs/100x-better.md)
 
 产品边界、评估方法和路线图见 [`Docs/PRD.md`](Docs/PRD.md)；困难样本、文件关系图与模型/API 取舍见 [`Docs/ACCURACY.md`](Docs/ACCURACY.md)。基础合成 Oracle 回归可用 `zsh Scripts/run-oracle-eval.sh`；全新且独立的对抗测试集可用 `zsh Scripts/run-oracle-v2-eval.sh`，它另外覆盖错文件名、OCR 噪声、发布顺序、关系硬负例和父子目录图。两者用于防止规则回退，不等同于真实个人文件的准确率。
