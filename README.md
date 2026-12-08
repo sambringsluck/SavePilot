@@ -18,6 +18,8 @@ SavePilot 是一个本地优先的智能保存与文件归类工具：它监测�
 
 Linux x86-64 可在对应版本的 **Assets** 中选择 AppImage、DEB 或 RPM。那里也提供 Windows MSI 和跨平台 macOS 桌面版 DMG。`Source code` 是 GitHub 自动生成的源码压缩包。优化前的 `main` 保存在 `before-100x-better` 分支，对应提交 `beb8234`。
 
+Mac 用户如果看到“Apple 无法验证”弹窗，可按[首次打开被拦截](#首次打开被拦截)中的步骤操作。
+
 ## 优化前后实测
 
 在同一台 Apple M5（16 GB，macOS 26.5.1）上，对比原版 `preview.10` 和优化版 `preview.11`。耗时取配对测试的中位数。
@@ -36,9 +38,19 @@ Linux x86-64 可在对应版本的 **Assets** 中选择 AppImage、DEB 或 RPM�
 
 ## 快速体验 macOS
 
-在运行 macOS 14 或更高版本的 Apple 芯片 Mac 上，下载上表的原生应用 ZIP，解压后将 `SavePilot.app` 拖到“应用程序”并打开。预编译应用可直接使用。首次打开可能出现 Gatekeeper 提示，升级后也可能需要重新授予辅助功能权限。
+在运行 macOS 14 或更高版本的 Apple 芯片 Mac 上，下载上表的原生应用 ZIP，解压后将 `SavePilot.app` 拖到“应用程序”并打开。升级后可能需要重新授予辅助功能权限。
 
 第一次打开会显示三个默认值：监听桌面与下载、归档到文稿、所有移动必须确认。建议先在设置中选择一个专门的测试归档目录，再放入几份无关紧要的测试文件。辅助功能仅用于识别标准“保存/另存为”面板，不影响落盘后的目录监测。
+
+### 首次打开被拦截
+
+SavePilot 原生预览版使用临时签名，尚未经过 Apple 公证。首次打开时，macOS 可能提示“未打开”，并说明“Apple 无法验证”这个 App。确认安装包来自上表对应的 GitHub Release 后，可单独允许这份 App 运行。若要校验下载，在 ZIP 所在目录运行 `shasum -a 256 SavePilot-macOS.zip`，核对结果与同一 Release 中 `SavePilot-macOS.zip.sha256` 的哈希值是否一致。
+
+1. 在弹窗中点 **“完成”**，保留这份 App。
+2. 打开 ** → 系统设置 → 隐私与安全性**，向下滚动到 **“安全性”**，找到刚才打开的应用名称（例如 `SavePilot-2`），点 **“仍要打开”**。
+3. 按系统提示验证身份，再点 **“打开”**。如果找不到“仍要打开”，重新双击同一份 App，再回到“隐私与安全性”。
+
+如果系统明确提示 App **将损坏你的电脑**，请停止打开。[Apple 官方说明](https://support.apple.com/zh-cn/102445)
 
 ## Windows / Linux
 
