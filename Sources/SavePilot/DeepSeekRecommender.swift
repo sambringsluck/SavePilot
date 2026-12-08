@@ -1,6 +1,14 @@
 import Foundation
 
 enum DeepSeekRecommender {
+    private static let session: URLSession = {
+        let config = URLSessionConfiguration.ephemeral
+        config.urlCredentialStorage = nil
+        config.urlCache = nil
+        config.httpCookieStorage = nil
+        return URLSession(configuration: config)
+    }()
+
     private struct ChatRequest: Encodable {
         struct Message: Encodable {
             let role: String
@@ -154,7 +162,7 @@ enum DeepSeekRecommender {
         request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
         request.httpBody = try JSONEncoder().encode(requestBody)
 
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse else { throw APIError.invalidResponse }
         guard http.statusCode == 200 else {
             let message = String(data: data, encoding: .utf8).map { String($0.prefix(240)) } ?? ""

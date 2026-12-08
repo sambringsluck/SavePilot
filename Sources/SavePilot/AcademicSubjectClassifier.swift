@@ -90,30 +90,30 @@ enum AcademicSubjectClassifier {
         body: String,
         profile: UserProfileSnapshot? = nil
     ) -> AcademicSubjectMatch? {
-        let title = normalized(title)
-        let body = normalized(body)
+        let title = Evidence(title)
+        let body = Evidence(body)
         let ranked = subjects.map { subject -> (Subject, Double, Int, Bool, Bool, [String]) in
             var score = 0.0
             var hits = Set<String>()
             var titleAlias = false
             var bodyAlias = false
             for alias in subject.aliases {
-                if contains(alias, in: title) {
+                if title.contains(alias) {
                     score += 5.0
                     hits.insert(alias)
                     titleAlias = true
-                } else if contains(alias, in: body) {
+                } else if body.contains(alias) {
                     score += 2.8
                     hits.insert(alias)
                     bodyAlias = true
                 }
             }
-            let aliasSignals = Set(subject.aliases.map { normalized($0).trimmingCharacters(in: .whitespacesAndNewlines) })
-            for keyword in subject.keywords
-            where !aliasSignals.contains(normalized(keyword).trimmingCharacters(in: .whitespacesAndNewlines))
-                    && (contains(keyword, in: title) || contains(keyword, in: body)) {
-                score += contains(keyword, in: title) ? 1.8 : 1.0
-                hits.insert(keyword)
+            for keyword in subject.keywords where !subject.aliases.contains(keyword) {
+                let inTitle = title.contains(keyword, allowPhrasePlural: true)
+                if inTitle || body.contains(keyword, allowPhrasePlural: true) {
+                    score += inTitle ? 1.8 : 1.0
+                    hits.insert(keyword)
+                }
             }
             // Personal history can break a close tie, but it can never create
             // a subject match without at least two current-file signals.
@@ -153,19 +153,62 @@ enum AcademicSubjectClassifier {
         return [subject.folder] + subject.aliases
     }
 
-    private static func normalized(_ value: String) -> String {
-        value.lowercased()
-            .replacingOccurrences(of: "[_\\/\\-]+", with: " ", options: .regularExpression)
-            .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
-    }
-
-    private static func contains(_ signal: String, in evidence: String) -> Bool {
-        let signal = normalized(signal).trimmingCharacters(in: .whitespacesAndNewlines)
-        guard signal.count >= 2 else { return false }
-        if signal.contains(where: { !$0.isASCII }) || signal.contains(" ") {
-            return evidence.contains(signal)
+    // Match inflections only for known subject keywords. Alias and decision
+    // thresholds retain their own meanings (e.g. "physics" stays "physics").
+    private static let pluralKeywords: [String: String] = {
+        let irregular = ["matrix": "matrices", "hypothesis": "hypotheses", "momentum": "momenta"]
+        var result: [String: String] = [:]
+        for word in subjects.flatMap(\.keywords) where word.utf8.allSatisfy({ (97...122).contains($0) }) {
+            if let plural = irregular[word] {
+                result[plural] = word
+            } else if word.hasSuffix("y"), let previous = word.dropLast().last, !"aeiou".contains(previous) {
+                result[String(word.dropLast()) + "ies"] = word
+            } else if ["ch", "sh", "x", "ss"].contains(where: { word.hasSuffix($0) }) {
+                result[word + "es"] = word
+            } else if !word.hasSuffix("s"), word != "base" {
+                // "bases" also denotes bases of operations or plural "basis".
+                result[word + "s"] = word
+            }
         }
-        let tokens = Set(evidence.split { !$0.isLetter && !$0.isNumber }.map(String.init))
-        return tokens.contains(signal)
+        return result
+    }()
+
+    private struct Evidence {
+        let text: String
+        let words: Set<String>
+        let phrases: String
+
+        // Avoid splitting within accented words while accepting Chinese and
+        // English terms side by side in course notes.
+        private static let wordPattern = try! NSRegularExpression(
+            pattern: #"[\p{Latin}\p{M}\p{N}]+|\p{Han}+|[\p{L}&&[^\p{Latin}\p{Han}]]+"#
+        )
+
+        init(_ value: String) {
+            text = value.lowercased()
+            // ICU recognizes Han extensions and preserves punctuation boundaries.
+            // Keeping Han spans as tokens also prevents two Latin words on
+            // opposite sides of a Chinese sentence from forming a phrase.
+            let nsText = text as NSString
+            let tokens = Self.wordPattern.matches(in: text, range: NSRange(location: 0, length: nsText.length))
+                .map { nsText.substring(with: $0.range) }
+            let surfaceWords = Set(tokens)
+            var allWords = surfaceWords
+            for word in surfaceWords {
+                if let singular = AcademicSubjectClassifier.pluralKeywords[word] { allWords.insert(singular) }
+            }
+            words = allWords
+            phrases = " " + tokens.joined(separator: " ") + " "
+        }
+
+        func contains(_ signal: String, allowPhrasePlural: Bool = false) -> Bool {
+            if !signal.utf8.allSatisfy({ $0 < 128 }) { return text.contains(signal) }
+            if signal.contains(" ") {
+                if phrases.contains(" " + signal + " ") { return true }
+                // The countable compound keywords currently use regular -s.
+                return allowPhrasePlural && phrases.contains(" " + signal + "s ")
+            }
+            return words.contains(signal)
+        }
     }
 }

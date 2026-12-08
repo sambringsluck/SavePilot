@@ -69,8 +69,27 @@ enum OllamaRecommender {
         let confidence: Double
     }
 
+    static func canSkipModelReview(_ local: FolderKnowledgeRecommendation?) -> Bool {
+        guard let local else { return false }
+        let contentChannels = local.evidenceChannels.filter { $0 != "格式习惯" }
+        return local.confidence >= 0.85 && local.margin >= 0.08
+            && local.evidenceTerms.count >= 3 && contentChannels.count >= 2
+    }
+
+    /// The judge can confirm the independently supported path or veto its
+    /// shortlist. Its self-reported confidence is not a retrieval margin.
+    static func groundedRecommendation(
+        decision: FolderRerankDecision,
+        local: FolderKnowledgeRecommendation?
+    ) -> FolderKnowledgeRecommendation? {
+        guard let profile = decision.profile, let local,
+              URL(fileURLWithPath: profile.path).standardizedFileURL.path == local.destination.standardizedFileURL.path
+        else { return nil }
+        return local
+    }
+
     private struct FolderDecision: Decodable {
-        let destinationIndex: Int?
+        let folder: String
         let reason: String
         let confidence: Double
     }
@@ -86,13 +105,18 @@ enum OllamaRecommender {
         model: String
     ) async -> FolderRerankDecision? {
         guard !profiles.isEmpty, !model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
-        let candidates = profiles.enumerated().map { index, profile in
+        let leafNames = profiles.map { URL(fileURLWithPath: $0.path).lastPathComponent }
+        let counts = Dictionary(grouping: leafNames, by: { $0 }).mapValues(\.count)
+        let keys = zip(profiles, leafNames).map { profile, name in
+            counts[name] == 1 && name != "ABSTAIN" ? name : profile.path
+        }
+        let candidates = zip(profiles, keys).map { profile, key in
             let folder = URL(fileURLWithPath: profile.path).pathComponents.suffix(3).joined(separator: " / ")
             let terms = profile.weights.sorted { $0.value > $1.value }.prefix(45).map(\.key).joined(separator: "、")
             let examples = profile.hyperedges.prefix(5).map {
                 "\($0.documentName): \($0.members.prefix(12).joined(separator: "、"))"
             }.joined(separator: "\n")
-            return "候选 \(index)｜\(folder)\n主题词：\(terms)\n代表文件：\n\(examples)"
+            return "目录标识：\(key)\n层级：\(folder)\n主题词：\(terms)\n代表文件：\n\(examples)"
         }.joined(separator: "\n\n")
         let prompt = """
         待归类文件：\(source.lastPathComponent)
@@ -102,12 +126,12 @@ enum OllamaRecommender {
         以下候选只由 embedding 负责召回，可能包含同词异义或宽泛主题造成的错误：
         \(candidates)
 
-        这是归档判断，不是重复文件检测。不同作业、讲义、复习资料或不同语言版本，只要属于同一具体课程、研究项目或窄主题，就应归在一起；无需标题和措辞完全相同。只共享宽泛词、作者名、文件格式、导出模板或歧义词时必须拒绝。若都不可靠，destinationIndex 返回 null。
+        这是归档判断，不是重复文件检测。不同作业、讲义、复习资料或不同语言版本，只要属于同一具体课程、研究项目或窄主题，就应归在一起；无需标题和措辞完全相同。只共享宽泛词、作者名、文件格式、导出模板或歧义词时必须拒绝。项目目录需要当前文件包含项目身份的依据。若都不可靠，folder 必须填 ABSTAIN。
         正例：AP Physics 力学作业与牛顿定律、动量、能量复习资料属于同一物理力学课程文件夹。
         正例：错误信息重复研究与虚假真相效应、记忆和可信度资料属于同一研究主题。
         反例：Apple 公司财报与苹果派食谱只共享歧义词，不能归在一起。
         反例：数学证明与法律证据不能归在一起。
-        只返回 JSON：{"destinationIndex": 0, "reason": "简短证据", "confidence": 0.9}
+        只返回 JSON 对象，包含 folder、reason、confidence 三个字段。先判断归档目的，再逐字复制所选目录标识或填写 ABSTAIN。reason 给出简短依据，confidence 给出 0 到 1 之间的数字。
         """
         let request = ChatRequest(
             model: model,
@@ -120,9 +144,11 @@ enum OllamaRecommender {
               let decision = try? JSONDecoder().decode(FolderDecision.self, from: data)
         else { return nil }
         let confidence = min(1, max(0, decision.confidence))
-        guard confidence >= 0.82 else { return nil }
-        let profile = decision.destinationIndex.flatMap { profiles.indices.contains($0) ? profiles[$0] : nil }
-        return FolderRerankDecision(profile: profile, reason: decision.reason, confidence: confidence)
+        if decision.folder == "ABSTAIN" {
+            return FolderRerankDecision(profile: nil, reason: decision.reason, confidence: confidence)
+        }
+        guard confidence >= 0.82, let index = keys.firstIndex(of: decision.folder) else { return nil }
+        return FolderRerankDecision(profile: profiles[index], reason: decision.reason, confidence: confidence)
     }
 
     static func refine(

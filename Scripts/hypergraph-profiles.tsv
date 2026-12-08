@@ -1,0 +1,13 @@
+split	corpus	folder	coherence	edges
+dev	A	Keel	0.82	sienna foil spar rigging version status|sienna mast keel lashing footer|brief revision owner status
+dev	A	Plume	0.85	sienna pigment brush palette|foil gilding canvas varnish|brief revision owner status date signature
+dev	A	Stitch	0.81	suture nylon gauze thread|brief linen revision weave|owner binding status archive
+dev	A	Mosaic	0.29	compile raster shader preview|sienna foil citation bibliography|brick tesserae mosaic layout
+test	B	Ledger	0.83	crane bond coupon maturity rate|crane yield issuer credit|sheet review owner status
+test	B	Estuary	0.81	crane bank flood delta|bond clay silt wetland|sheet review owner status deadline approval
+test	B	Beacon	0.74	lantern lens flash battery|sheet maritime owner dock|review lamp status checklist
+test	B	Mosaic	0.22	gear shaft bearing grease|crane bond citation extract|motor voltage starter current
+test	C	Stage	0.82	violet cast costume rehearsal|violet cue stage lighting|form review signoff owner
+test	C	Foundry	0.86	violet furnace thermal anneal|cast alloy billet mould|form review signoff owner ticket priority
+test	C	Atelier	0.79	pottery glaze kiln stoneware|form clay review slip|owner signoff studio schedule
+test	C	Clippings	0.28	garden compost mulch seedling|violet cast quotation bibliography|irrigation soil water acidity

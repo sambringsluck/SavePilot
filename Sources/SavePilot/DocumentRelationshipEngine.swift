@@ -23,6 +23,12 @@ enum DocumentRelationshipEngine {
         let folderName: String
         let conceptGroups: [[String]]
         let minimumGroups: Int
+        var identityGroup: Int? = nil
+        var peerPurposeTerms: Set<String> = []
+
+        func matches<C: Collection>(_ groups: C) -> Bool where C.Element == Int {
+            groups.count >= minimumGroups && (identityGroup.map(groups.contains) ?? true)
+        }
     }
 
     private static let signatures: [TopicSignature] = [
@@ -45,7 +51,7 @@ enum DocumentRelationshipEngine {
                 ["题库", "选拔赛", "真题", "problem set", "competition"],
                 ["经济学", "economics", "供给", "需求", "supply", "demand"]
             ],
-            minimumGroups: 3
+            minimumGroups: 3, identityGroup: 0, peerPurposeTerms: ["competition", "选拔赛", "真题"]
         )
     ]
 
@@ -62,7 +68,7 @@ enum DocumentRelationshipEngine {
             .split { !$0.isLetter && !$0.isNumber }.map(String.init)
         let ignoredAcronyms: Set<String> = [
             "PDF", "DOC", "DOCX", "PPT", "PPTX", "XLS", "XLSX", "TXT",
-            "FINAL", "DRAFT", "COPY", "HW", "HOMEWORK", "ANSWERS", "SENIOR", "JUNIOR"
+            "FINAL", "DRAFT", "COPY", "HW", "HOMEWORK", "ANSWERS", "SENIOR", "JUNIOR", "AP", "IB"
         ]
         let acronym = rawTitleTokens.first { token in
             let upper = token.uppercased()
@@ -97,7 +103,7 @@ enum DocumentRelationshipEngine {
             .filter { contains($0, in: text) }.count
         if satTitle, satExamSignals >= 2 { return "SAT备考研究" }
         return signatures.first(where: {
-            matchedGroups($0, in: text).count >= $0.minimumGroups
+            $0.matches(matchedGroups($0, in: text))
         })?.folderName
     }
 
@@ -107,40 +113,89 @@ enum DocumentRelationshipEngine {
         rhsURL: URL,
         rhs: ExtractedContent
     ) -> DocumentRelationship? {
-        let lhsText = normalizedText(url: lhsURL, content: lhs)
-        let rhsText = normalizedText(url: rhsURL, content: rhs)
+        compare(Features(url: lhsURL, content: lhs), Features(url: rhsURL, content: rhs))
+    }
 
-        for signature in signatures {
-            let left = matchedGroups(signature, in: lhsText)
-            let right = matchedGroups(signature, in: rhsText)
-            let sharedGroups = left.intersection(right)
-            if left.count >= signature.minimumGroups,
-               right.count >= signature.minimumGroups,
-               sharedGroups.count >= signature.minimumGroups {
-                let evidence = sharedGroups.sorted().map { group in
-                    signature.conceptGroups[group].first(where: {
-                        contains($0, in: lhsText) && contains($0, in: rhsText)
-                    }) ?? signature.conceptGroups[group][0]
+    /// Keep word-boundary checks identical to contains(_:in:) while scanning
+    /// the document only once for all ASCII signature words.
+    fileprivate struct SignatureHits {
+        let terms: [[[String]]]
+
+        init(_ text: String) {
+            let words = Set(text.split { !$0.isLetter && !$0.isNumber }.map(String.init))
+            terms = signatures.map { signature in
+                signature.conceptGroups.map { group in
+                    group.filter { term in
+                        if term.contains(" ") || term.contains(where: { !$0.isASCII }) {
+                            return text.contains(term)
+                        }
+                        return words.contains(term)
+                    }
                 }
-                return DocumentRelationship(
-                    score: min(0.97, 0.76 + Double(sharedGroups.count) * 0.04),
-                    sharedTerms: Array(evidence.prefix(8)),
-                    topicName: signature.folderName,
-                    evidence: ["结构化主题签名", "跨目录正文关联"]
-                )
             }
         }
 
-        let leftCounts = tokenCounts(lhsText)
-        let rightCounts = tokenCounts(rhsText)
-        let left = Set(leftCounts.keys)
-        let right = Set(rightCounts.keys)
+        var canMatch: Bool {
+            zip(terms, signatures).contains { groups, signature in
+                groups.filter { !$0.isEmpty }.count >= signature.minimumGroups
+            }
+        }
+    }
+
+    struct Features {
+        fileprivate let counts: [String: Double]
+        fileprivate let words: Set<String>
+        fileprivate let norm: Double
+        fileprivate let hits: SignatureHits
+
+        init(url: URL, content: ExtractedContent) {
+            let text = normalizedText(url: url, content: content)
+            hits = SignatureHits(text)
+            counts = tokenCounts(text)
+            words = Set(counts.keys)
+            norm = sqrt(counts.values.reduce(0) { $0 + $1 * $1 })
+        }
+    }
+
+    private static func namedRelation(_ lhs: SignatureHits, _ rhs: SignatureHits) -> DocumentRelationship? {
+        for (index, signature) in signatures.enumerated() {
+            let left = lhs.terms[index]
+            let right = rhs.terms[index]
+            let shared = left.indices.filter { !left[$0].isEmpty && !right[$0].isEmpty }
+            guard shared.count >= signature.minimumGroups else { continue }
+            if let identity = signature.identityGroup, !shared.contains(identity) {
+                // A named peer may support unbranded competition material.
+                // Generic coursework sharing its subject lacks that purpose.
+                let partner = !left[identity].isEmpty ? right : left
+                guard !left[identity].isEmpty || !right[identity].isEmpty,
+                      partner.joined().contains(where: signature.peerPurposeTerms.contains) else { continue }
+            }
+            let evidence = shared.prefix(8).map { group in
+                left[group].first(where: right[group].contains) ?? signature.conceptGroups[group][0]
+            }
+            return DocumentRelationship(
+                score: min(0.97, 0.76 + Double(shared.count) * 0.04),
+                sharedTerms: Array(evidence),
+                topicName: signature.folderName,
+                evidence: ["结构化主题签名", "跨目录正文关联"]
+            )
+        }
+        return nil
+    }
+
+    static func compare(_ lhs: Features, _ rhs: Features) -> DocumentRelationship? {
+        if let named = namedRelation(lhs.hits, rhs.hits) { return named }
+        let leftCounts = lhs.counts
+        let rightCounts = rhs.counts
+        let left = lhs.words
+        let right = rhs.words
         let shared = left.intersection(right)
         guard shared.count >= 4 else { return nil }
         let containment = Double(shared.count) / Double(max(1, min(left.count, right.count)))
-        let union = Double(max(1, left.union(right).count))
+        let union = Double(left.count + right.count - shared.count)
         let jaccard = Double(shared.count) / union
-        let cosine = cosineSimilarity(leftCounts, rightCounts)
+        let dot = shared.reduce(0.0) { $0 + leftCounts[$1, default: 0] * rightCounts[$1, default: 0] }
+        let cosine = dot / (lhs.norm * rhs.norm)
         let score = cosine * 0.50 + containment * 0.34 + jaccard * 0.16
         guard score >= 0.34 else { return nil }
         let ranked = shared.sorted {
@@ -166,12 +221,13 @@ enum DocumentRelationshipEngine {
     ) -> NamedDocumentGroupRecommendation? {
         var matches: [String: [(name: String, score: Double)]] = [:]
         let sourcePath = source.standardizedFileURL.path
+        let sourceHits = SignatureHits(normalizedText(url: source, content: content))
+        guard sourceHits.canMatch else { return nil }
         for (path, peerContent) in corpus where path != sourcePath {
             let peerURL = URL(fileURLWithPath: path)
-            guard let relation = compare(
-                lhsURL: source, lhs: content,
-                rhsURL: peerURL, rhs: peerContent
-            ), let topic = relation.topicName, relation.score >= 0.80 else { continue }
+            let peerHits = SignatureHits(normalizedText(url: peerURL, content: peerContent))
+            guard let relation = namedRelation(sourceHits, peerHits),
+                  let topic = relation.topicName, relation.score >= 0.80 else { continue }
             matches[topic, default: []].append((peerURL.deletingPathExtension().lastPathComponent, relation.score))
         }
         let ranked = matches.map { topic, peers in
@@ -233,15 +289,6 @@ enum DocumentRelationshipEngine {
         return counts.mapValues { 1 + log($0) }
     }
 
-    private static func cosineSimilarity(_ lhs: [String: Double], _ rhs: [String: Double]) -> Double {
-        let lhsNorm = sqrt(lhs.values.reduce(0) { $0 + $1 * $1 })
-        let rhsNorm = sqrt(rhs.values.reduce(0) { $0 + $1 * $1 })
-        guard lhsNorm > 0, rhsNorm > 0 else { return 0 }
-        let smaller = lhs.count <= rhs.count ? lhs : rhs
-        let larger = lhs.count <= rhs.count ? rhs : lhs
-        return smaller.reduce(0) { $0 + $1.value * (larger[$1.key] ?? 0) } / (lhsNorm * rhsNorm)
-    }
-
     private static let stopWords: Set<String> = [
         "the", "and", "for", "with", "from", "that", "this", "are", "was", "were", "have", "has",
         "into", "file", "document", "page", "http", "https", "com", "www", "model", "article",
@@ -254,28 +301,74 @@ enum DocumentRelationshipEngine {
     ]
 }
 
+/// Positive edges and their node features survive queue appends. A changed,
+/// reordered or removed suffix is rebuilt from the first differing input.
+final class RelationshipGraphCache {
+    typealias Edge = (left: Int, right: Int, relation: DocumentRelationship)
+    private struct Node {
+        let source: URL
+        let content: ExtractedContent?
+        let features: DocumentRelationshipEngine.Features?
+
+        func matches(_ url: URL, _ value: ExtractedContent?) -> Bool {
+            source == url && content?.text == value?.text
+                && content?.summary == value?.summary && content?.entities == value?.entities
+        }
+    }
+    private var nodes: [Node] = []
+    private var edges: [Edge] = []
+    private(set) var comparisons = 0
+
+    func discard(from source: URL) {
+        guard let index = nodes.firstIndex(where: { $0.source == source }) else { return }
+        discardSuffix(from: index)
+    }
+
+    private func discardSuffix(from index: Int) {
+        nodes.removeLast(nodes.count - index)
+        edges.removeAll { $0.right >= index }
+    }
+
+    func update(_ suggestions: [FileSuggestion], contents: [String: ExtractedContent]) -> [Edge] {
+        var prefix = 0
+        for suggestion in suggestions.prefix(nodes.count) {
+            let content = contents[suggestion.source.standardizedFileURL.path]
+            guard nodes[prefix].matches(suggestion.source, content) else { break }
+            prefix += 1
+        }
+        if prefix < nodes.count {
+            discardSuffix(from: prefix)
+        }
+        for suggestion in suggestions.dropFirst(prefix) {
+            let source = suggestion.source
+            let content = contents[source.standardizedFileURL.path]
+            let features = content.map { DocumentRelationshipEngine.Features(url: source, content: $0) }
+            if let features {
+                for (left, node) in nodes.enumerated() {
+                    guard let prior = node.features else { continue }
+                    comparisons += 1
+                    if let relation = DocumentRelationshipEngine.compare(prior, features) {
+                        edges.append((left, nodes.count, relation))
+                    }
+                }
+            }
+            nodes.append(Node(source: source, content: content, features: features))
+        }
+        return edges
+    }
+}
+
 enum RelatedFileConsensus {
     static func consolidate(
         _ suggestions: [FileSuggestion],
         contents: [String: ExtractedContent],
-        roots: [URL]
+        roots: [URL],
+        cache: RelationshipGraphCache = RelationshipGraphCache()
     ) -> [FileSuggestion] {
-        guard suggestions.count >= 2, let root = roots.first?.standardizedFileURL else { return suggestions }
+        guard let root = roots.first?.standardizedFileURL else { return suggestions }
+        let edges = cache.update(suggestions, contents: contents)
+        guard !edges.isEmpty else { return suggestions }
         var result = suggestions
-        var edges: [(left: Int, right: Int, relation: DocumentRelationship)] = []
-
-        for left in result.indices {
-            guard let lhs = contents[result[left].source.standardizedFileURL.path] else { continue }
-            for right in result.indices where right > left {
-                guard let rhs = contents[result[right].source.standardizedFileURL.path],
-                      let relation = DocumentRelationshipEngine.compare(
-                        lhsURL: result[left].source, lhs: lhs,
-                        rhsURL: result[right].source, rhs: rhs
-                      )
-                else { continue }
-                edges.append((left, right, relation))
-            }
-        }
 
         func components(for selected: [(left: Int, right: Int)]) -> [[Int]] {
             var adjacency: [Int: Set<Int>] = [:]

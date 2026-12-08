@@ -53,12 +53,17 @@ struct SuggestionEngine {
             categories.first(where: { $0.folder == intent.folderName })
         } ?? bestCategory(for: source, evidence: evidence)
         let strongTitleCategory = strongTitleCategoryName(for: source)
-        let academic = (strongTitleCategory == nil || strongTitleCategory == "学习")
+        let academic = contentIntent == nil && (strongTitleCategory == nil || strongTitleCategory == "学习")
             ? AcademicSubjectClassifier.classify(source: source, content: content, profile: profile)
             : nil
         let existingFolders = discoverFolders(in: roots, excludingFolders: excludingFolders)
-        let existing = bestAcademicFolder(match: academic, folders: existingFolders)
-            ?? bestExistingFolder(category: category, evidence: retrievalEvidence, folders: existingFolders, sourceExtension: source.pathExtension.lowercased())
+        // An identifiable document purpose (such as a receipt for course books)
+        // constrains both the category and eligible fallback destinations.
+        let eligibleFolders = contentIntent.map { intent in
+            existingFolders.filter { self.destination($0, matchesCategoryNamed: intent.folderName) }
+        } ?? existingFolders
+        let existing = bestAcademicFolder(match: academic, folders: eligibleFolders)
+            ?? bestExistingFolder(category: category, evidence: retrievalEvidence, folders: eligibleFolders, sourceExtension: source.pathExtension.lowercased())
 
         let proposedTopic = academic?.folderName ?? category.folder
         let createsFolder = existing == nil && allowCreatingFolder && proposedTopic != "待整理"

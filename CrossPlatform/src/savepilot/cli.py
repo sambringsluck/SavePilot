@@ -15,7 +15,9 @@ from .core import (
     confirm_move,
     data_directory,
     discover_profiles,
-    load_profiles,
+    extract,
+    profiles_for_roots,
+    recommend_from_content,
     recommend,
     save_profiles,
 )
@@ -81,8 +83,7 @@ def command_analyze(args: argparse.Namespace) -> int:
     roots = _paths(args.root)
     if not roots:
         roots = [Path(args.file).expanduser().resolve().parent]
-    profiles = load_profiles()
-    suggestion = recommend(Path(args.file), roots, profiles or None)
+    suggestion = recommend(Path(args.file), roots)
     _print_suggestion(suggestion, args.json)
     if args.interactive and not args.json:
         _interactive_confirm(suggestion)
@@ -107,7 +108,7 @@ def command_watch(args: argparse.Namespace) -> int:
     roots = _paths(args.root)
     if not watched or not roots:
         raise SystemExit("watch requires --watch and --root")
-    profiles = load_profiles() or discover_profiles(roots)
+    profiles = profiles_for_roots(roots)
     previous = {} if args.existing else _snapshot(watched)
     print("SavePilot is watching. Files are never moved without a console confirmation. Ctrl+C to stop.")
     try:
@@ -119,11 +120,12 @@ def command_watch(args: argparse.Namespace) -> int:
             stable = _snapshot(watched)
             for path in changed:
                 if path not in stable or stable[path] != current[path]: continue
-                suggestion = recommend(path, roots, profiles)
+                suggestion = recommend_from_content(path, roots, extract(path), profiles)
                 print()
                 _print_suggestion(suggestion)
                 _interactive_confirm(suggestion)
-            previous = stable
+            # Files created or modified during the second sample must be retried.
+            previous = {path: stamp for path, stamp in current.items() if stable.get(path) == stamp}
     except KeyboardInterrupt:
         print("\nStopped.")
         return 0

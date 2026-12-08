@@ -1,0 +1,48 @@
+split	group	filename	expected	body
+dev	inflections	packet-A.txt	物理	Measure forces at both ends and compare the torques and momenta at equilibrium.
+dev	inflections	packet-B.txt	数学	Prove the theorems using derivatives and integrals of these functions.
+dev	inflections	packet-C.txt	统计	Compare the distributions and variances from two independent regressions.
+dev	inflections	packet-D.txt	生物	The cells export proteins and enzymes during the experiment.
+dev	mixed-script	scan20.txt	计算机	本讲讨论algorithm和compiler以及database的实现。
+dev	intent	scan21.txt	合同与法律	This employment contract binds the parties upon signature. The original course used economics, supply and demand as examples.
+dev	intent	form-3.txt	医疗	Patient discharge diagnosis and prescription attached. Language background: English; reading assistance required.
+dev	control	packet-E.txt	物理	Review force, motion, and torque in the lab.
+dev	control	notes-A.txt	KEEP	Write down the six numbers on page two.
+dev	control	scan-A.txt	旅行	Itinerary for the group flight, hotel booking and visa details enclosed.
+dev	false-match	draft9.txt	KEEP	Please inspect the database backup at the next meeting.
+dev	false-match	personal-lesson.txt	个人	The family meeting is next Thursday.
+test	plural	section-Q.txt	生物	The organisms synthesize enzymes and transport proteins across their cells.
+test	plural	section-K.txt	数学	Relate these vectors to the integrals and derivatives in the last chapter.
+test	plural	section-J.txt	统计	The two distributions yield different variances across the fitted regressions.
+test	plural	section-R.txt	化学	Identify the elements in these compounds and predict their reactions.
+test	plural	section-T.txt	计算机	Compare the networks, databases and algorithms used in the lab.
+test	plural	section-Y.txt	物理	Find the torques and forces on both wheels, accounting for their motion.
+test	plural	section-W.txt	历史	Compare the medieval empires and revolutions represented on these maps.
+test	plural	section-L.txt	经济学	International markets adjust to changes in demand and externalities.
+test	plural	section-N.txt	语言	The essays illustrate regional grammars and several distinct vocabularies.
+test	mixed-script	scan-72.txt	数学	辨析matrix和vector的关系并尝试用equation表达。
+test	mixed-script	scan-57.txt	化学	今天讨论molecule和compound的差异，以及reaction的类型。
+test	mixed-script	scan-99.txt	历史	阅读empire与dynasty的资料，讨论revolution的背景。
+test	mixed-script	scan-84.txt	统计	阅读probability和variance的讲义，了解sampling的作用。
+test	mixed-script	scan-61.txt	物理	用force和torque的计算结果核对motion轨迹。
+test	intent	form-91.txt	合同与法律	License agreement. The parties enter this contract upon signature. Licensed material: organic chemistry, molecule models, and reaction charts.
+test	intent	form-32.txt	医疗	Hospital discharge report. Patient diagnosis and prescription enclosed. Patient teaches calculus, algebra and geometry.
+test	intent	form-66.txt	收据	Merchant receipt: amount paid for English vocabulary and grammar flashcards.
+test	intent	form-56.txt	旅行	Flight itinerary and visa details. Hotel booking for the seminar in statistics, sampling and probability.
+test	intent	scan-46.txt	合同与法律	双方当事人签署本合同。采购生物学试剂用于细胞和蛋白质相关实验。
+test	control	week-4.txt	物理	A laboratory on momentum and force in mechanics.
+test	control	exercise-2.txt	历史	World history: an ancient civilization ruled by one dynasty.
+test	control	problems-3.txt	统计	Estimate a probability distribution given its variance.
+test	control	index-card.txt	语言	English grammar and syntax guide.
+test	control	form-58.txt	医疗	Patient diagnosis confirmed at the hospital. Prescription to follow.
+test	control	trip-7.txt	旅行	Our flight itinerary includes hotel booking details and visa receipts.
+test	control	hw19.txt	学习	Please finish questions 3 to 9 before Friday.
+test	control	card-182.txt	KEEP	Tuesday at noon. Remember to bring two chairs.
+test	control	收据记录.txt	收据	商户确认此订单已付，请保存购物小票。
+test	false-match	index-24.txt	KEEP	The two cells were highlighted on the spreadsheet. Return the corrected copy.
+test	false-match	info-32.txt	KEEP	The historical record mentions two letters from abroad.
+test	false-match	card-42.txt	KEEP	They inspected the new networks before lunch.
+test	false-match	list-63.txt	KEEP	Please add the vocabularies to the shared list.
+test	false-match	brief-318.txt	KEEP	He discussed several markets during yesterday's meeting.
+test	false-match	card-913.txt	KEEP	A reminder about enforceable contracts on the agenda.
+test	false-match	card-721.txt	KEEP	The show opens with an algorithmic dance involving several performers.

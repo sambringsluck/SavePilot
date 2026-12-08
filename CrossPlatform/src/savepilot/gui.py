@@ -8,14 +8,14 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
-from .core import confirm_move, discover_profiles, load_profiles, recommend
+from .core import confirm_move, extract, profiles_for_roots, recommend_from_content
 
 
 class SavePilotGUI:
     def __init__(self, watched: list[Path], roots: list[Path]):
         self.watched = watched
         self.roots = roots
-        self.profiles = load_profiles() or discover_profiles(roots)
+        self.profiles = profiles_for_roots(roots)
         self.events: queue.Queue = queue.Queue()
         self.items = []
         self.known = self._snapshot()
@@ -66,8 +66,10 @@ class SavePilotGUI:
             time.sleep(0.8)
             stable = self._snapshot()
             for path in changed:
-                if stable.get(path) == current.get(path): self.events.put(recommend(path, self.roots, self.profiles))
-            self.known = stable
+                if stable.get(path) == current[path]:
+                    self.events.put(recommend_from_content(path, self.roots, extract(path), self.profiles))
+            # Files created or modified during the second sample must be retried.
+            self.known = {path: stamp for path, stamp in current.items() if stable.get(path) == stamp}
 
     def _drain(self):
         while not self.events.empty():

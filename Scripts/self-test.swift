@@ -942,6 +942,15 @@ struct SavePilotSelfTest {
     }
 
     private static func testStandaloneIEOProjectRouting() throws {
+        let plain = ExtractedContent(text: "Microeconomics problem set on demand elasticity and equilibrium.",
+                                     kind: "text", summary: "Course worksheet")
+        let unbranded = URL(fileURLWithPath: "/tmp/worksheet.pdf")
+        guard DocumentRelationshipEngine.specificTopicName(for: unbranded, content: plain) == nil,
+              DocumentRelationshipEngine.specificTopicName(for: URL(fileURLWithPath: "/tmp/AP Economics homework.pdf"),
+                                                           content: plain) == nil,
+              DocumentRelationshipEngine.compare(lhsURL: unbranded, lhs: plain,
+                  rhsURL: URL(fileURLWithPath: "/tmp/IEO-paper.pdf"), rhs: plain)?.topicName == nil
+        else { throw SelfTestError.failed("a named competition needs project identity") }
         let source = URL(fileURLWithPath: "/tmp/[Senior] IEO China 2026 Practice Chamber with Answers.pdf")
         let content = ExtractedContent(
             text: "Economics Principles opportunity cost market supply demand elasticity GDP",

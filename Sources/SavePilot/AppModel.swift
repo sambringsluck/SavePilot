@@ -1,4 +1,5 @@
 import AppKit
+import Darwin
 import Foundation
 import ServiceManagement
 
@@ -27,7 +28,8 @@ final class AppModel: ObservableObject {
         didSet { persistAISettings() }
     }
     @Published var deepSeekAPIKeyDraft = ""
-    @Published var deepSeekKeySaved = KeychainStore.loadDeepSeekKey() != nil
+    @Published private var deepSeekSessionKey: String?
+    var hasDeepSeekSessionKey: Bool { deepSeekSessionKey != nil }
     @Published var deepSeekStatus = ""
     @Published var autoScanExisting = true {
         didSet { defaults.set(autoScanExisting, forKey: "autoScanExisting") }
@@ -60,6 +62,33 @@ final class AppModel: ObservableObject {
     private var pendingURLs: [(url: URL, allowExisting: Bool)] = []
     private var processingQueue = false
     private var recentContentByPath: [String: ExtractedContent] = [:]
+    private let relationshipGraph = RelationshipGraphCache()
+    private var contentRevisions: [String: ContentRevision] = [:]
+
+    private var publishedRevisions: [UUID: ContentRevision] = [:]
+
+    private struct ContentRevision: Equatable {
+        let device: dev_t
+        let inode: ino_t
+        let size: off_t
+        let modifiedSeconds: Int
+        let modifiedNanoseconds: Int
+        let changedSeconds: Int
+        let changedNanoseconds: Int
+
+        init?(_ url: URL) {
+            var info = stat()
+            guard stat(url.path, &info) == 0 else { return nil }
+            device = info.st_dev
+            inode = info.st_ino
+            size = info.st_size
+            modifiedSeconds = info.st_mtimespec.tv_sec
+            modifiedNanoseconds = info.st_mtimespec.tv_nsec
+            changedSeconds = info.st_ctimespec.tv_sec
+            changedNanoseconds = info.st_ctimespec.tv_nsec
+        }
+    }
+
     private var hasStartedInitialAnalysis = false
     private var relationshipScanTask: Task<Void, Never>?
     private var folderPathSearchIndex = FolderPathAutocomplete.Index(paths: [])
@@ -216,9 +245,10 @@ final class AppModel: ObservableObject {
         // A warm launch can classify immediately from the last good index while
         // a refreshed snapshot is built in the background for future files.
         if hadCachedProfiles, autoScanExisting { analyzeExistingFiles(limit: 12) }
-        await refreshFolderKnowledge()
-        await checkOllamaSetup()
+        async let setup: Void = checkOllamaSetup()
+        await refreshFolderKnowledge(reuseUnchanged: true)
         if !hadCachedProfiles, autoScanExisting { analyzeExistingFiles(limit: 12) }
+        await setup
     }
 
     func copyPreSaveDestination() {
@@ -338,11 +368,7 @@ final class AppModel: ObservableObject {
             await self.preloadRelationshipContent(enrichmentCorpus)
             guard !Task.isCancelled else { return }
             self.trimRelationshipCorpus(keeping: Set(filesToQueue.map { $0.url.standardizedFileURL.path }))
-            self.suggestions = RelatedFileConsensus.consolidate(
-                self.suggestions,
-                contents: self.recentContentByPath,
-                roots: self.effectiveDestinationURLs()
-            )
+            self.publishConsensus(roots: self.effectiveDestinationURLs(), includeSeries: false)
             self.existingScanStatus = "关系图已扩充到 \(relationshipCorpus.count) 个文件；当前建议已重新校准"
         }
     }
@@ -357,6 +383,7 @@ final class AppModel: ObservableObject {
     }
 
     func confirm(_ suggestion: FileSuggestion, fileName rawFileName: String? = nil) {
+        guard canReview(suggestion) else { return }
         if let prerequisite = relocationPrerequisite(for: suggestion) {
             state = .error("请先处理文件夹“\(prerequisite.source.lastPathComponent)”的迁移建议；完成后本文件会自动使用其实际新路径。")
             return
@@ -383,7 +410,7 @@ final class AppModel: ObservableObject {
             learningSummary = learningStore.summary
             if suggestion.source.deletingLastPathComponent().standardizedFileURL == suggestion.finalDestinationFolder.standardizedFileURL,
                approvedFileName == suggestion.source.lastPathComponent {
-                suggestions.removeAll { $0.id == suggestion.id }
+                removeSuggestion(suggestion)
                 state = suggestions.isEmpty ? .waiting : .ready
                 Task { await updateKnowledgeProfile(for: suggestion.finalDestinationFolder) }
                 return
@@ -403,7 +430,7 @@ final class AppModel: ObservableObject {
                     reasonSuffix: "；候选文件夹已迁移，目标已同步为实际落地路径"
                 )
             }
-            suggestions.removeAll { $0.id == suggestion.id }
+            removeSuggestion(suggestion)
             persistHistory()
             state = suggestions.isEmpty ? .waiting : .ready
             Task { await updateKnowledgeProfile(for: suggestion.finalDestinationFolder) }
@@ -413,7 +440,7 @@ final class AppModel: ObservableObject {
     }
 
     func chooseAndConfirm(_ suggestion: FileSuggestion) {
-        guard let folder = chooseFolder(prompt: "选择最终存放位置") else { return }
+        guard let folder = chooseFolder(prompt: "选择最终存放位置"), canReview(suggestion) else { return }
         if folder.standardizedFileURL != suggestion.finalDestinationFolder.standardizedFileURL {
             learningStore.recordRejection(
                 source: suggestion.source,
@@ -437,6 +464,7 @@ final class AppModel: ObservableObject {
     }
 
     func confirmEditedPath(_ rawPath: String, fileName: String? = nil, for suggestion: FileSuggestion) {
+        guard canReview(suggestion) else { return }
         let trimmed = rawPath.trimmingCharacters(in: .whitespacesAndNewlines)
         let expanded = (trimmed as NSString).expandingTildeInPath
         guard expanded.hasPrefix("/"), expanded != "/" else {
@@ -466,7 +494,28 @@ final class AppModel: ObservableObject {
         confirm(updated, fileName: fileName)
     }
 
+    /// An action from an old review row must not move or teach from the file
+    /// that subsequently replaced it at the same path.
+    private func canReview(_ suggestion: FileSuggestion) -> Bool {
+        guard suggestions.contains(where: { $0.id == suggestion.id && $0.source == suggestion.source }) else {
+            return false
+        }
+        if let previous = publishedRevisions[suggestion.id], previous != ContentRevision(suggestion.source) {
+            removeSuggestion(suggestion)
+            state = .error("文件已修改或移除，请等待写入完成后重新分析，或扫描现有文件。")
+            return false
+        }
+        return true
+    }
+
+    private func removeSuggestion(_ suggestion: FileSuggestion) {
+        suggestions.removeAll { $0.id == suggestion.id }
+        publishedRevisions[suggestion.id] = nil
+        relationshipGraph.discard(from: suggestion.source)
+    }
+
     func dismiss(_ suggestion: FileSuggestion) {
+        guard canReview(suggestion) else { return }
         learningStore.recordRejection(
             source: suggestion.source,
             summary: suggestion.summary,
@@ -482,7 +531,7 @@ final class AppModel: ObservableObject {
                 reasonSuffix: "；你已拒绝候选文件夹迁移，目标已回退到该文件夹当前位置"
             )
         }
-        suggestions.removeAll { $0.id == suggestion.id }
+        removeSuggestion(suggestion)
         state = suggestions.isEmpty ? .waiting : .ready
     }
 
@@ -527,33 +576,30 @@ final class AppModel: ObservableObject {
         return String(name.prefix(180))
     }
 
-    func saveDeepSeekKey() {
-        do {
-            try KeychainStore.saveDeepSeekKey(deepSeekAPIKeyDraft)
-            deepSeekAPIKeyDraft = ""
-            deepSeekKeySaved = true
-            deepSeekStatus = "API Key 已安全保存到 macOS 钥匙串"
-        } catch {
-            deepSeekStatus = "保存失败：\(error.localizedDescription)"
-        }
+    func useDeepSeekKeyForSession() {
+        let key = deepSeekAPIKeyDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !key.isEmpty else { return }
+        deepSeekSessionKey = key
+        deepSeekAPIKeyDraft = ""
+        deepSeekStatus = "密钥已启用，退出 SavePilot 后自动清除"
     }
 
-    func deleteDeepSeekKey() {
-        KeychainStore.deleteDeepSeekKey()
+    func clearDeepSeekSessionKey() {
+        deepSeekSessionKey = nil
         deepSeekAPIKeyDraft = ""
-        deepSeekKeySaved = false
-        deepSeekStatus = "API Key 已从钥匙串删除"
+        deepSeekStatus = "已清除本次会话的密钥"
     }
 
     func testDeepSeekConnection() {
-        guard let key = KeychainStore.loadDeepSeekKey() else {
-            deepSeekStatus = "请先保存 API Key"
+        guard let key = deepSeekSessionKey else {
+            deepSeekStatus = "请先为本次会话输入 API Key"
             return
         }
         deepSeekStatus = "正在连接 DeepSeek…"
         Task { [weak self] in
             guard let self else { return }
             let result = await DeepSeekRecommender.test(apiKey: key, model: self.deepSeekModel)
+            guard self.deepSeekSessionKey == key else { return }
             self.deepSeekStatus = result
         }
     }
@@ -563,9 +609,15 @@ final class AppModel: ObservableObject {
     }
 
     private func enqueueFile(_ url: URL, allowExisting: Bool = false) {
-        guard !pendingURLs.contains(where: { $0.url.standardizedFileURL == url.standardizedFileURL }),
-              !suggestions.contains(where: { $0.source.standardizedFileURL == url.standardizedFileURL })
-        else { return }
+        let path = url.standardizedFileURL.path
+        guard !pendingURLs.contains(where: { $0.url.standardizedFileURL.path == path }) else { return }
+        if let suggestion = suggestions.first(where: { $0.source.standardizedFileURL.path == path }) {
+            // A stable write can replace the file while its suggestion is still in review.
+            // Folder relocation proposals and other rows without an extracted file are independent.
+            guard let previous = publishedRevisions[suggestion.id], let current = ContentRevision(url),
+                  previous != current else { return }
+            removeSuggestion(suggestion)
+        }
         pendingURLs.append((url, allowExisting))
         guard !processingQueue else { return }
         processingQueue = true
@@ -598,14 +650,23 @@ final class AppModel: ObservableObject {
         let roots = effectiveDestinationURLs()
         let path = url.standardizedFileURL.path
         let content: ExtractedContent
-        if let cached = recentContentByPath[path] {
+        let revision = ContentRevision(url)
+        if let revision, revision == contentRevisions[path], let cached = recentContentByPath[path] {
             content = cached
         } else {
             content = await Task.detached(priority: .userInitiated) {
                 await ContentExtractor.extract(from: url)
             }.value
         }
-        recentContentByPath[url.standardizedFileURL.path] = content
+        guard ContentRevision(url) == revision else {
+            // The stable-file monitor will enqueue the completed write.
+            recentContentByPath[path] = nil
+            contentRevisions[path] = nil
+            state = .ready
+            return
+        }
+        recentContentByPath[path] = content
+        contentRevisions[path] = revision
         trimRelationshipCorpus(keeping: [url.standardizedFileURL.path])
         let suggestionEngine = engine
         let userProfile = userProfileStore.snapshot
@@ -629,8 +690,10 @@ final class AppModel: ObservableObject {
         var knowledgeCandidate = learned == nil ? await Task.detached(priority: .userInitiated) {
             FolderKnowledgeIndex.recommend(source: url, content: content, profiles: profiles)
         }.value : nil
+        let clearLocal = aiBackend == .automatic && OllamaRecommender.canSkipModelReview(knowledgeCandidate)
         var embeddingShortlist: [FolderKnowledgeProfile] = []
-        if learned == nil,
+        var rejectedModelPaths: Set<String> = []
+        if learned == nil, !clearLocal,
            aiBackend == .ollama || aiBackend == .automatic {
             embeddingStatus = "Ollama embedding 正在检索最相关的本地目录…"
             if let shortlist = await OllamaEmbeddingRetriever.shared.shortlist(
@@ -640,9 +703,13 @@ final class AppModel: ObservableObject {
                 model: ollamaEmbeddingModel
             ) {
                 embeddingShortlist = shortlist
-                knowledgeCandidate = await Task.detached(priority: .userInitiated) {
-                    FolderKnowledgeIndex.recommend(source: url, content: content, profiles: shortlist)
-                }.value
+                // Keep corpus-wide competition and purpose gates when a local
+                // winner exists. Otherwise evaluate the retrieved neighborhood.
+                if knowledgeCandidate == nil {
+                    knowledgeCandidate = await Task.detached(priority: .userInitiated) {
+                        FolderKnowledgeIndex.recommend(source: url, content: content, profiles: shortlist)
+                    }.value
+                }
                 embeddingStatus = knowledgeCandidate == nil
                     ? "Embedding 已召回候选，但证据门控选择拒绝推荐。"
                     : "Embedding 已缩小到 \(shortlist.count) 个候选，并通过本地多证据复核。"
@@ -658,19 +725,12 @@ final class AppModel: ObservableObject {
                 profiles: embeddingShortlist,
                 model: ollamaModel
            ) {
-            if let profile = rerank.profile {
-                knowledgeCandidate = FolderKnowledgeRecommendation(
-                    destination: URL(fileURLWithPath: profile.path, isDirectory: true),
-                    score: rerank.confidence,
-                    margin: rerank.confidence,
-                    evidenceTerms: [rerank.reason],
-                    evidenceChannels: ["Embedding 召回", "Ollama 语义复核"],
-                    confidence: rerank.confidence
-                )
-                embeddingStatus = "本地模型已复核 embedding 候选。"
+            knowledgeCandidate = OllamaRecommender.groundedRecommendation(decision: rerank, local: knowledgeCandidate)
+            if knowledgeCandidate == nil {
+                rejectedModelPaths = Set(embeddingShortlist.map { URL(fileURLWithPath: $0.path).standardizedFileURL.path })
+                embeddingStatus = "模型与本地证据未共同支持候选目录。"
             } else {
-                knowledgeCandidate = nil
-                embeddingStatus = "本地模型判定候选主题均不可靠，已拒绝误归类。"
+                embeddingStatus = "本地模型与目录内容证据一致。"
             }
         }
         let strongTitleCategory = suggestionEngine.strongTitleCategoryName(for: url)
@@ -707,7 +767,7 @@ final class AppModel: ObservableObject {
             && (suggestionEngine.stableNewFolderName(
                 for: url, content: content, profile: userProfile
             ) != nil || novelThemeReady)
-        let contentFallback = await Task.detached(priority: .userInitiated) {
+        var contentFallback = await Task.detached(priority: .userInitiated) {
             suggestionEngine.suggest(
                 for: url,
                 content: content,
@@ -716,6 +776,14 @@ final class AppModel: ObservableObject {
                 profile: userProfile
             )
         }.value
+        if rejectedModelPaths.contains(contentFallback.finalDestinationFolder.standardizedFileURL.path) {
+            contentFallback = FileSuggestion(
+                id: contentFallback.id, source: url, destinationFolder: url.deletingLastPathComponent(),
+                proposedFolderName: "", reason: "候选目录缺少一致证据，建议保留原位。",
+                summary: content.summary, confidence: 0.5, createsFolder: false,
+                detectedAt: contentFallback.detectedAt, proposedFileName: contentFallback.proposedFileName
+            )
+        }
         var fallback = contentFallback
         if let learned {
             fallback = FileSuggestion(
@@ -749,7 +817,7 @@ final class AppModel: ObservableObject {
             content: content,
             roots: roots,
             fallback: fallback,
-            hasGroundedRecommendation: learned != nil || knowledge != nil
+            skipModelRefinement: learned != nil || knowledge != nil || !embeddingShortlist.isEmpty
         )
         var suggestion = sanitizeFolderCreation(
             refined,
@@ -828,32 +896,21 @@ final class AppModel: ObservableObject {
                 proposedFileName: fileName.fileName
             )
         }
+        guard ContentRevision(url) == revision else {
+            state = .ready
+            return
+        }
+        guard !suggestions.contains(where: { $0.source.standardizedFileURL.path == path }),
+              !ignoredPaths.contains(url.path) else { return }
         learningSummary = learningStore.summary
         userProfileStore.observe(source: url, content: content)
         userProfileSummary = userProfileStore.snapshot.summary
+        suggestion = enforceAcademicBoundary(suggestion, academicTopic: academicTopic, fallback: contentFallback)
+        suggestion = enforceContentIntentBoundary(suggestion, contentIntent: contentIntent, fallback: contentFallback)
         suggestions.append(suggestion)
-        suggestions = SeriesConsensus.consolidate(suggestions, roots: roots)
-        suggestions = RelatedFileConsensus.consolidate(
-            suggestions,
-            contents: recentContentByPath,
-            roots: roots
-        )
-        // Consensus is the final mutation stage, so apply the same semantic
-        // boundary once more at the publication edge. No late graph, series,
-        // RAG, model, or memory decision may reintroduce a subject conflict.
-        if let index = suggestions.firstIndex(where: { $0.id == suggestion.id }) {
-            suggestions[index] = enforceAcademicBoundary(
-                suggestions[index],
-                academicTopic: academicTopic,
-                fallback: contentFallback
-            )
-            suggestions[index] = enforceContentIntentBoundary(
-                suggestions[index],
-                contentIntent: contentIntent,
-                fallback: contentFallback
-            )
-        }
-        let emittedSuggestion = suggestions.first(where: { $0.id == suggestion.id }) ?? suggestion
+        publishedRevisions[suggestion.id] = revision
+        publishConsensus(roots: roots, includeSeries: true)
+        let emittedSuggestion = suggestions.first(where: { $0.source == url }) ?? suggestion
         state = .ready
         SavePanelObserver.writeRuntimeDiagnostics(RuntimeDiagnostics(
             lastAnalyzedFile: url.path,
@@ -875,6 +932,27 @@ final class AppModel: ObservableObject {
         NotificationCenter.default.post(name: .showReviewWindow, object: nil)
     }
 
+    private func publishConsensus(roots: [URL], includeSeries: Bool) {
+        let original = suggestions
+        let series = includeSeries ? SeriesConsensus.consolidate(original, roots: roots) : original
+        let revised = RelatedFileConsensus.consolidate(
+            series, contents: recentContentByPath, roots: roots, cache: relationshipGraph
+        )
+        let profile = userProfileStore.snapshot
+        suggestions = zip(original, revised).map { prior, candidate in
+            guard prior.finalDestinationFolder.standardizedFileURL != candidate.finalDestinationFolder.standardizedFileURL
+                else { return candidate }
+            guard let content = recentContentByPath[prior.source.standardizedFileURL.path]
+                else { return prior }
+            // A peer arriving later can rewrite any earlier row. Validate the
+            // proposed destination against that row's own document evidence.
+            let topic = engine.specificTopicMatch(for: prior.source, content: content, profile: profile)
+            let intent = engine.strongContentIntent(for: prior.source, content: content)
+            let subjectChecked = enforceAcademicBoundary(candidate, academicTopic: topic, fallback: prior)
+            return enforceContentIntentBoundary(subjectChecked, contentIntent: intent, fallback: prior)
+        }
+    }
+
     private func trimRelationshipCorpus(keeping protectedPaths: Set<String>) {
         guard recentContentByPath.count > 360 else { return }
         let active = Set(suggestions.suffix(120).map { $0.source.standardizedFileURL.path })
@@ -887,25 +965,34 @@ final class AppModel: ObservableObject {
             if let content = recentContentByPath[path] { result[path] = content }
         }
         recentContentByPath = result
+        contentRevisions = contentRevisions.filter { result[$0.key] != nil }
     }
 
     private func preloadRelationshipContent(_ candidates: [(url: URL, modified: Date)]) async {
         for start in stride(from: 0, to: candidates.count, by: 6) {
             guard !Task.isCancelled else { return }
             let chunk = Array(candidates[start..<min(start + 6, candidates.count)])
-            let missing = chunk.filter { recentContentByPath[$0.url.standardizedFileURL.path] == nil }
-            let extracted = await withTaskGroup(of: (String, ExtractedContent).self) { group in
-                for candidate in missing {
+            await withTaskGroup(of: (URL, ContentRevision?, ExtractedContent).self) { group in
+                for candidate in chunk {
+                    let url = candidate.url
+                    let path = url.standardizedFileURL.path
+                    let revision = ContentRevision(url)
+                    if let revision, revision == contentRevisions[path], recentContentByPath[path] != nil {
+                        continue
+                    }
+                    recentContentByPath[path] = nil
+                    contentRevisions[path] = nil
                     group.addTask {
-                        let value = await ContentExtractor.extract(from: candidate.url)
-                        return (candidate.url.standardizedFileURL.path, value)
+                        (url, revision, await ContentExtractor.extract(from: url))
                     }
                 }
-                var values: [(String, ExtractedContent)] = []
-                for await value in group { values.append(value) }
-                return values
+                for await (url, revision, content) in group {
+                    guard !Task.isCancelled, ContentRevision(url) == revision else { continue }
+                    let path = url.standardizedFileURL.path
+                    recentContentByPath[path] = content
+                    contentRevisions[path] = revision
+                }
             }
-            for (path, content) in extracted { recentContentByPath[path] = content }
         }
     }
 
@@ -957,7 +1044,7 @@ final class AppModel: ObservableObject {
               )
         else { return suggestion }
         return FileSuggestion(
-            id: fallback.id,
+            id: suggestion.id,
             source: fallback.source,
             destinationFolder: fallback.destinationFolder,
             proposedFolderName: fallback.proposedFolderName,
@@ -966,7 +1053,7 @@ final class AppModel: ObservableObject {
             confidence: academicTopic.confidence,
             createsFolder: fallback.createsFolder,
             detectedAt: fallback.detectedAt,
-            proposedFileName: fallback.proposedFileName
+            proposedFileName: suggestion.proposedFileName
         )
     }
 
@@ -982,7 +1069,7 @@ final class AppModel: ObservableObject {
               )
         else { return suggestion }
         return FileSuggestion(
-            id: fallback.id,
+            id: suggestion.id,
             source: fallback.source,
             destinationFolder: fallback.destinationFolder,
             proposedFolderName: fallback.proposedFolderName,
@@ -991,7 +1078,7 @@ final class AppModel: ObservableObject {
             confidence: contentIntent.confidence,
             createsFolder: fallback.createsFolder,
             detectedAt: fallback.detectedAt,
-            proposedFileName: fallback.proposedFileName
+            proposedFileName: suggestion.proposedFileName
         )
     }
 
@@ -1032,12 +1119,12 @@ final class AppModel: ObservableObject {
         content: ExtractedContent,
         roots: [URL],
         fallback: FileSuggestion,
-        hasGroundedRecommendation: Bool
+        skipModelRefinement: Bool
     ) async -> FileSuggestion {
         // Personal feedback and the local folder-content index are grounded in
         // this user's real files. A generative model that only sees a compact
         // prompt must never overwrite that stronger evidence.
-        if hasGroundedRecommendation { return fallback }
+        if skipModelRefinement { return fallback }
         let validate: (FileSuggestion?) -> FileSuggestion = { candidate in
             guard let candidate,
                   candidate.confidence >= 0.78,
@@ -1067,7 +1154,7 @@ final class AppModel: ObservableObject {
                 model: ollamaModel
             ))
         case .deepseekCloud:
-            if let apiKey = KeychainStore.loadDeepSeekKey() {
+            if let apiKey = deepSeekSessionKey {
                 return validate(await DeepSeekRecommender.refine(
                     source: source,
                     content: content,
@@ -1352,13 +1439,14 @@ final class AppModel: ObservableObject {
         return urls.filter { seen.insert($0.standardizedFileURL.path).inserted }
     }
 
-    private func refreshFolderKnowledge() async {
+    private func refreshFolderKnowledge(reuseUnchanged: Bool = false) async {
         folderKnowledgeStatus = folderKnowledgeProfiles.isEmpty
             ? "正在首次读取已有文件夹内容并建立本地 RAG 索引…"
             : "正在后台刷新本地文件夹内容索引…"
         let roots = effectiveDestinationURLs()
+        let previous = reuseUnchanged ? folderKnowledgeProfiles : []
         let profiles = await Task.detached(priority: .utility) {
-            await FolderKnowledgeIndex.build(roots: roots)
+            await FolderKnowledgeIndex.build(roots: roots, reusing: previous)
         }.value
         guard !profiles.isEmpty else {
             folderKnowledgeStatus = "未找到可建立内容画像的已有文件夹；仍使用个人反馈记忆。"

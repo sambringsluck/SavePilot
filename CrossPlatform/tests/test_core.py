@@ -4,8 +4,9 @@ import json
 import tempfile
 import unittest
 from contextlib import redirect_stdout
-from io import StringIO
+from io import BytesIO, StringIO
 from pathlib import Path
+from unittest.mock import patch
 
 from savepilot.core import (
     ExtractedContent,
@@ -61,6 +62,102 @@ class SavePilotCoreTests(unittest.TestCase):
             self.assertIn("changes_name", payload)
             self.assertIn("actionable", payload)
 
+    def test_limited_text_reader_requests_only_its_byte_budget(self):
+        from savepilot.core import _read_limited
+
+        class CheckedStream(BytesIO):
+            def read(self, size=-1):
+                if size != 4:
+                    raise AssertionError(f"unbounded read of {size} bytes")
+                return super().read(size)
+
+        with patch.object(Path, "open", return_value=CheckedStream(b"abcd" + b"x" * 100)):
+            self.assertEqual(_read_limited(Path("notes.txt"), 4), "abcd")
+
+    def test_bounded_unicode_sample_preserves_complete_characters(self):
+        from savepilot.core import _read_limited
+
+        with tempfile.TemporaryDirectory() as temporary:
+            source = Path(temporary) / "notes.txt"
+            source.write_text("物理 力学", encoding="utf-8")
+            self.assertEqual(_read_limited(source, 5), "物")
+            source.write_bytes("物理 力学".encode("utf-16"))
+            self.assertEqual(_read_limited(source, 5), "物")
+
+    def test_watch_retries_a_file_that_changed_during_the_stability_check(self):
+        from savepilot import cli
+
+        with tempfile.TemporaryDirectory() as temporary:
+            base = Path(temporary).resolve()
+            source = base / "notes.txt"
+            source.write_text("Physics mechanics force energy")
+            snapshots = [{}, {source: (1, 1)}, {source: (2, 2)}, {source: (2, 2)}, {source: (2, 2)}]
+            with patch.object(cli, "_snapshot", side_effect=[*snapshots, KeyboardInterrupt()]), \
+                 patch.object(cli, "profiles_for_roots", return_value=[]), \
+                 patch.object(cli.time, "sleep"), \
+                 patch.object(cli, "_interactive_confirm") as confirm, redirect_stdout(StringIO()):
+                args = cli.build_parser().parse_args(["watch", "--watch", str(base), "--root", str(base)])
+                self.assertEqual(cli.command_watch(args), 0)
+                confirm.assert_called_once()
+
+    def test_desktop_scan_extracts_each_file_once_with_an_empty_archive(self):
+        from savepilot import core, desktop_bridge
+
+        with tempfile.TemporaryDirectory() as temporary:
+            base = Path(temporary)
+            archive, watch = base / "archive", base / "watch"
+            archive.mkdir()
+            watch.mkdir()
+            for name in ("notes.txt", "questions.txt"):
+                (watch / name).write_text("Physics mechanics force energy")
+            with patch.object(core, "data_directory", return_value=base / "local"), \
+                 patch.object(core, "discover_profiles", wraps=core.discover_profiles) as index, \
+                 patch.object(core, "extract", side_effect=AssertionError("duplicate extraction")), \
+                 patch.object(desktop_bridge, "extract", wraps=extract) as extraction, \
+                 redirect_stdout(StringIO()):
+                self.assertEqual(desktop_main(["scan", "--root", str(archive), "--watch", str(watch)]), 0)
+                self.assertEqual(index.call_count, 1)
+                self.assertEqual(extraction.call_count, 2)
+
+    def test_relinked_destination_is_checked_before_display(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            base = Path(temporary).resolve()
+            archive, outside = base / "archive", base / "elsewhere"
+            archive.mkdir()
+            outside.mkdir()
+            candidate = archive / "物理"
+            try:
+                candidate.symlink_to(outside, target_is_directory=True)
+            except OSError as error:
+                self.skipTest(f"directory symlinks unavailable: {error}")
+            source = base / "hw3.txt"
+            source.write_text("Physics mechanics force energy")
+            stale = FolderProfile(str(candidate), {}, 3, 1.0, [".txt"])
+            self.assertEqual(Path(recommend(source, [archive], [stale]).destination), base)
+
+    def test_partial_index_includes_new_roots_and_drops_other_roots(self):
+        from savepilot.core import profiles_for_roots
+
+        with tempfile.TemporaryDirectory() as temporary:
+            base = Path(temporary).resolve()
+            first, second, removed = (base / name for name in ("first", "second", "removed"))
+            for folder in (first, second, removed):
+                folder.mkdir()
+                (folder / "sample.txt").write_text("local document")
+            cached = [FolderProfile(str(p), {}, 1, 1.0, [".txt"]) for p in (first, removed)]
+            self.assertEqual({p.path for p in profiles_for_roots([first, second], cached)},
+                             {str(first), str(second)})
+
+    def test_protected_ancestor_without_profile_does_not_take_generic_schoolwork(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve()
+            folder = root / "alice-submission" / "物理"
+            folder.mkdir(parents=True)
+            source = root / "AP Physics Homework.txt"
+            source.write_text("Physics course: force, energy and momentum")
+            profile = FolderProfile(str(folder), {}, 3, 1.0, [".txt"])
+            self.assertEqual(Path(recommend(source, [root], [profile]).destination), root / "物理")
+
     def test_physics_subject_and_filename(self):
         content = ExtractedContent(
             "AP Physics C: Mech-1 Homework #3 force motion energy momentum",
@@ -82,6 +179,16 @@ class SavePilotCoreTests(unittest.TestCase):
             self.assertEqual(Path(suggestion.destination), root.resolve() / "IEO经济学竞赛")
             self.assertTrue(suggestion.creates_folder)
             self.assertGreaterEqual(suggestion.confidence, .92)
+
+    def test_ordinary_economics_assignment_requires_identity_for_competition(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "worksheet.txt"
+            body = "Microeconomics problem set on supply, demand elasticity and equilibrium."
+            source.write_text(body, encoding="utf-8")
+            self.assertEqual(Path(recommend(source, [root], []).destination), root.resolve() / "经济学")
+            relation = document_relationship(source.name, body, "IEO-paper.txt", body)
+            self.assertIsNone(relation.topic_name if relation else None)
 
     def test_project_folder_derivation_is_not_ieo_specific(self):
         with tempfile.TemporaryDirectory() as temporary:

@@ -118,19 +118,19 @@ struct SettingsView: View {
                     TextField("DeepSeek 模型", text: $model.deepSeekModel)
                     SecureField("粘贴 DeepSeek API Key", text: $model.deepSeekAPIKeyDraft)
                     HStack {
-                        Button("保存到钥匙串") { model.saveDeepSeekKey() }
+                        Button("本次会话使用") { model.useDeepSeekKeyForSession() }
                             .disabled(model.deepSeekAPIKeyDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                         Button("测试连接") { model.testDeepSeekConnection() }
-                            .disabled(!model.deepSeekKeySaved)
-                        Button("删除密钥", role: .destructive) { model.deleteDeepSeekKey() }
-                            .disabled(!model.deepSeekKeySaved)
+                            .disabled(!model.hasDeepSeekSessionKey)
+                        Button("清除本次密钥", role: .destructive) { model.clearDeepSeekSessionKey() }
+                            .disabled(!model.hasDeepSeekSessionKey)
                         Spacer()
                         Label(
-                            model.deepSeekKeySaved ? "钥匙串中已有密钥" : "尚未保存密钥",
-                            systemImage: model.deepSeekKeySaved ? "key.fill" : "key"
+                            model.hasDeepSeekSessionKey ? "本次会话已启用，退出后自动清除" : "密钥仅在本次运行中使用",
+                            systemImage: model.hasDeepSeekSessionKey ? "key.fill" : "key"
                         )
                         .font(.caption)
-                        .foregroundStyle(model.deepSeekKeySaved ? Color.secondary : Color.orange)
+                        .foregroundStyle(model.hasDeepSeekSessionKey ? Color.secondary : Color.orange)
                     }
                     Toggle("发送更详细的内容（最多 4,000 字符）", isOn: $model.deepSeekSendDetailedContent)
                     Text("关闭时只发送文件名、类型、实体和最多 600 字符的本机摘要。目录路径只发送末级名称；原文件不会上传。")

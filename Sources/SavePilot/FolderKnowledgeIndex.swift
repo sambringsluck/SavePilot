@@ -1,3 +1,5 @@
+import CryptoKit
+import Darwin
 import Foundation
 import NaturalLanguage
 import PDFKit
@@ -12,6 +14,7 @@ struct FolderKnowledgeProfile: Codable, Sendable {
     let coherence: Double
     let hyperedges: [FolderKnowledgeHyperedge]
     let updatedAt: Date
+    var sampleRevision: String? = nil
 }
 
 struct FolderKnowledgeHyperedge: Codable, Sendable {
@@ -76,14 +79,15 @@ enum FolderKnowledgeIndex {
         }
     }
 
-    static func build(roots: [URL]) async -> [FolderKnowledgeProfile] {
+    static func build(roots: [URL], reusing previous: [FolderKnowledgeProfile] = []) async -> [FolderKnowledgeProfile] {
+        let cached = Dictionary(previous.map { ($0.path, $0) }, uniquingKeysWith: { first, _ in first })
         let folders = candidateFolders(in: roots, perRootLimit: 36)
         var profiles: [FolderKnowledgeProfile] = []
         for start in stride(from: 0, to: folders.count, by: 4) {
             let chunk = Array(folders[start..<min(start + 4, folders.count)])
             let values = await withTaskGroup(of: FolderKnowledgeProfile?.self) { group in
                 for folder in chunk {
-                    group.addTask { await buildProfile(folder: folder) }
+                    group.addTask { await buildProfile(folder: folder, previous: cached[folder.standardizedFileURL.path]) }
                 }
                 var result: [FolderKnowledgeProfile] = []
                 for await profile in group {
@@ -116,12 +120,15 @@ enum FolderKnowledgeIndex {
         mergeCounts(tokenCounts(source.deletingPathExtension().lastPathComponent), into: &queryCounts, multiplier: 3)
         guard !queryCounts.isEmpty else { return nil }
         let rawQueryText = "\(source.deletingPathExtension().lastPathComponent) \(content.summary) \(String(content.text.prefix(10_000)))".lowercased()
-        let usable = initiallyUsable.filter {
-            destinationIntentIsCompatible(
-                profile: $0,
-                allProfiles: initiallyUsable,
-                rawQueryText: rawQueryText
-            )
+        let blockedContainers = initiallyUsable.compactMap { profile -> String? in
+            let folder = URL(fileURLWithPath: profile.path).standardizedFileURL
+            guard let anchor = protectedProjectAnchor(folder.lastPathComponent),
+                  !rawQueryText.contains(anchor) else { return nil }
+            return folder.path
+        }
+        let usable = initiallyUsable.filter { profile in
+            let path = URL(fileURLWithPath: profile.path).standardizedFileURL.path
+            return !blockedContainers.contains { path == $0 || path.hasPrefix($0 + "/") }
         }
         guard usable.count >= 2 else { return nil }
 
@@ -147,6 +154,7 @@ enum FolderKnowledgeIndex {
             "image", "photo", "scan", "screenshot", "export"
         ]
         let specificSourceNameTerms = sourceNameTerms.subtracting(genericTitleTerms)
+        let queryMembers = entityTerms.union(queryCounts.sorted { $0.value > $1.value }.prefix(36).map(\.key))
         let scored = usable.map { profile -> (FolderKnowledgeProfile, Double, Double, Double, Double, [String]) in
             var profileVector: [String: Double] = [:]
             for (term, weight) in profile.weights {
@@ -155,10 +163,6 @@ enum FolderKnowledgeIndex {
             }
             profileVector = normalized(profileVector)
             let semanticScore = cosine(query, profileVector)
-            let queryMembers = Set(
-                content.entities.flatMap { tokenCounts($0).keys }
-                + queryCounts.sorted { $0.value > $1.value }.prefix(36).map(\.key)
-            )
             let hypergraphScore = profile.hyperedges.reduce(0.0) { current, edge in
                 let members = Set(edge.members)
                 let shared = queryMembers.intersection(members)
@@ -261,6 +265,25 @@ enum FolderKnowledgeIndex {
                 )
             }
         }
+        // A form header can put several ubiquitous terms on the same edge in
+        // unrelated folders. When the query has only such terms, look for a
+        // unique conjunction within one resident file of a coherent folder.
+        // Small indexes lack enough folders to estimate term prevalence.
+        var sharedTermDestination: String?
+        if usable.count >= 3 {
+            let indexedTerms = Set(query.keys.filter { documentFrequency[$0] != nil })
+            if indexedTerms.count >= 2, indexedTerms.allSatisfy({
+                documentFrequency[$0, default: 0] * 2 > usable.count
+            }) {
+                let supported = usable.filter { profile in
+                    profile.coherence >= 0.50 && profile.sampledFiles >= 2 &&
+                    profile.hyperedges.contains { indexedTerms.isSubset(of: $0.members) }
+                }
+                guard supported.count == 1 else { return nil }
+                sharedTermDestination = supported[0].path
+            }
+        }
+
         // A hyperedge represents terms/entities that co-occurred in one real
         // resident file. A uniquely strong edge is highly specific even when
         // the containing folder mixes several projects and therefore has low
@@ -281,7 +304,8 @@ enum FolderKnowledgeIndex {
             .sorted { $0.2 > $1.2 }
         if let best = explicitEdge.first {
             let secondEdge = explicitEdge.dropFirst().first?.2 ?? 0
-            if best.2 - secondEdge >= 0.04 {
+            if best.2 - secondEdge >= 0.04,
+               sharedTermDestination == nil || sharedTermDestination == best.0.path {
                 return FolderKnowledgeRecommendation(
                     destination: URL(fileURLWithPath: best.0.path, isDirectory: true),
                     score: min(0.95, 0.58 + best.2),
@@ -293,6 +317,7 @@ enum FolderKnowledgeIndex {
             }
         }
         guard let ranking = EvidenceRanker.rank(evidenceCandidates),
+              sharedTermDestination == nil || sharedTermDestination == ranking.identifier,
               let best = scored.first(where: { $0.0.path == ranking.identifier })
         else { return nil }
         return FolderKnowledgeRecommendation(
@@ -392,9 +417,13 @@ enum FolderKnowledgeIndex {
         return nil
     }
 
-    static func buildProfile(folder: URL) async -> FolderKnowledgeProfile? {
+    static func buildProfile(folder: URL, previous: FolderKnowledgeProfile? = nil) async -> FolderKnowledgeProfile? {
         let candidates = sampleFiles(in: folder, limit: 24)
         guard !candidates.isEmpty else { return nil }
+        let revision = sampleRevision(of: candidates)
+        if let revision, let previous, previous.path == folder.standardizedFileURL.path,
+           previous.sampleRevision == revision { return previous }
+        var fullyReadable = true
         var documents: [(url: URL, counts: [String: Int])] = []
         var extensions: Set<String> = []
 
@@ -402,6 +431,7 @@ enum FolderKnowledgeIndex {
             for file in files {
                 extensions.insert(file.pathExtension.lowercased())
                 let text = lightweightText(from: file)
+                if text.isEmpty { fullyReadable = false }
                 let entities = AdvancedExtractors.linguisticInsights(for: text).entities
                 let sample = "\(file.deletingPathExtension().lastPathComponent) \(entities.joined(separator: " ")) \(String(text.prefix(8_000)))"
                 documents.append((file, tokenCounts(sample)))
@@ -459,8 +489,24 @@ enum FolderKnowledgeIndex {
             dominantFiles: dominantIndices.count,
             coherence: coherence(of: dominantIndices.map { documents[$0].counts }),
             hyperedges: hyperedges,
-            updatedAt: Date()
+            updatedAt: Date(),
+            sampleRevision: fullyReadable && revision == sampleRevision(of: candidates) ? revision : nil
         )
+    }
+
+    // Bump the schema when sampling or feature extraction changes. Use nanosecond
+    // change times as well as file identity to detect in-place edits and replacements.
+    private static func sampleRevision(of files: [URL]) -> String? {
+        var input = "profile-v1 " + ProcessInfo.processInfo.operatingSystemVersionString
+        for file in files {
+            var info = stat()
+            guard stat(file.path, &info) == 0, access(file.path, R_OK) == 0 else { return nil }
+            input += "\0" + file.lastPathComponent + "\0"
+            input += "\(info.st_dev) \(info.st_ino) \(info.st_size) "
+            input += "\(info.st_mtimespec.tv_sec) \(info.st_mtimespec.tv_nsec) "
+            input += "\(info.st_ctimespec.tv_sec) \(info.st_ctimespec.tv_nsec)"
+        }
+        return Data(SHA256.hash(data: Data(input.utf8))).base64EncodedString()
     }
 
     private static func normalizedCounts(_ counts: [String: Int]) -> [String: Double] {
@@ -471,24 +517,6 @@ enum FolderKnowledgeIndex {
     /// Similarity to one of those references does not mean a new document
     /// belongs to the project. Protect the project and its descendants unless
     /// the current file explicitly contains the project anchor.
-    private static func destinationIntentIsCompatible(
-        profile: FolderKnowledgeProfile,
-        allProfiles: [FolderKnowledgeProfile],
-        rawQueryText: String
-    ) -> Bool {
-        let path = URL(fileURLWithPath: profile.path).standardizedFileURL.path
-        for container in allProfiles {
-            let containerPath = URL(fileURLWithPath: container.path).standardizedFileURL.path
-            guard path == containerPath || path.hasPrefix(containerPath + "/"),
-                  let anchor = protectedProjectAnchor(
-                    URL(fileURLWithPath: containerPath).lastPathComponent
-                  )
-            else { continue }
-            if !rawQueryText.contains(anchor) { return false }
-        }
-        return true
-    }
-
     private static func protectedProjectAnchor(_ folderName: String) -> String? {
         let markers = ["提交", "申报", "申请", "参赛", "竞赛", "比赛", "award", "submission", "application"]
         var normalizedName = folderName.lowercased()
@@ -547,18 +575,16 @@ enum FolderKnowledgeIndex {
                 options: [.skipsHiddenFiles, .skipsPackageDescendants]
             ) else { continue }
             for case let url as URL in enumerator {
-                if url.pathComponents.count - root.pathComponents.count > 2 {
-                    enumerator.skipDescendants()
-                    continue
-                }
+                let depth = url.pathComponents.count - root.pathComponents.count
+                if depth >= 2 { enumerator.skipDescendants() }
                 let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .isHiddenKey, .contentModificationDateKey])
-                guard values?.isDirectory == true,
-                      values?.isHidden != true,
-                      !FolderMonitor.shouldIgnore(path: url.path)
-                else { continue }
-            let files = sampleFiles(in: url, limit: 4)
-                if !files.isEmpty {
-                    candidates.append((url, files.count, values?.contentModificationDate ?? .distantPast))
+                guard values?.isDirectory == true, values?.isHidden != true,
+                      !FolderMonitor.shouldIgnore(path: url.path) else { continue }
+                // Ranking uses only the capped file count. Choose and sort
+                // representative files once the folder has made the shortlist.
+                let count = eligibleFileCount(in: url, upTo: 4)
+                if count > 0 {
+                    candidates.append((url, count, values?.contentModificationDate ?? .distantPast))
                 }
             }
             // Mix established folders with recently active smaller folders.
@@ -585,22 +611,40 @@ enum FolderKnowledgeIndex {
         return result
     }
 
+    private static let samplingKeys: Set<URLResourceKey> = [.isRegularFileKey, .contentModificationDateKey, .fileSizeKey]
+
+    private static func eligibleFile(_ url: URL) -> URLResourceValues? {
+        guard supportedExtensions.contains(url.pathExtension.lowercased()),
+              !FolderMonitor.shouldIgnore(path: url.path),
+              let values = try? url.resourceValues(forKeys: samplingKeys),
+              values.isRegularFile == true, (values.fileSize ?? 0) <= 80_000_000 else { return nil }
+        return values
+    }
+
+    private static func eligibleFileCount(in folder: URL, upTo limit: Int) -> Int {
+        guard let entries = FileManager.default.enumerator(
+            at: folder, includingPropertiesForKeys: Array(samplingKeys),
+            options: [.skipsSubdirectoryDescendants, .skipsHiddenFiles, .skipsPackageDescendants]
+        ) else { return 0 }
+        var count = 0
+        for case let file as URL in entries where eligibleFile(file) != nil {
+            count += 1
+            if count == limit { break }
+        }
+        return count
+    }
+
     private static func sampleFiles(in folder: URL, limit: Int) -> [URL] {
         guard let values = try? FileManager.default.contentsOfDirectory(
             at: folder,
-            includingPropertiesForKeys: [.isRegularFileKey, .contentModificationDateKey, .fileSizeKey],
+            includingPropertiesForKeys: Array(samplingKeys),
             options: [.skipsHiddenFiles, .skipsPackageDescendants]
         ) else { return [] }
         let eligible = values.compactMap { url -> (URL, Date)? in
-            guard supportedExtensions.contains(url.pathExtension.lowercased()),
-                  !FolderMonitor.shouldIgnore(path: url.path),
-                  let resource = try? url.resourceValues(forKeys: [.isRegularFileKey, .contentModificationDateKey, .fileSizeKey]),
-                  resource.isRegularFile == true,
-                  (resource.fileSize ?? 0) <= 80_000_000
-            else { return nil }
+            guard let resource = eligibleFile(url) else { return nil }
             return (url, resource.contentModificationDate ?? .distantPast)
         }
-        .sorted { $0.1 > $1.1 }
+        .sorted { $0.1 == $1.1 ? $0.0.path < $1.0.path : $0.1 > $1.1 }
         guard eligible.count > limit else { return eligible.map(\.0) }
 
         var selected: [URL] = []

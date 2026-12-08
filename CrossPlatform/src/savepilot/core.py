@@ -78,7 +78,7 @@ RELATIONSHIP_SIGNATURES = [
             ["最优", "优化", "约束", "模型", "optimal", "optimization", "constraint", "markowitz"],
             ["股票", "资产", "银行", "stock", "asset", "bank"],
         ],
-        4,
+        4, None,
     ),
     (
         "IEO经济学竞赛",
@@ -88,7 +88,7 @@ RELATIONSHIP_SIGNATURES = [
             ["题库", "选拔赛", "真题", "problem set", "competition"],
             ["经济学", "economics", "供给", "需求", "supply", "demand"],
         ],
-        3,
+        3, 0,  # Require the competition identity as well as subject evidence.
     ),
 ]
 
@@ -133,10 +133,15 @@ class DocumentRelationship:
 
 
 def _read_limited(path: Path, limit: int = 4_000_000) -> str:
-    data = path.read_bytes()[:limit]
+    with path.open("rb") as stream:
+        data = stream.read(limit)
     for encoding in ("utf-8", "utf-16", "latin-1"):
         try:
             return data.decode(encoding)
+        except UnicodeDecodeError as error:
+            # A bounded UTF-8/16 read may end inside the last code point.
+            if len(data) == limit and error.end == limit and error.reason in {"unexpected end of data", "truncated data"}:
+                return data[:error.start].decode(encoding)
         except UnicodeError:
             continue
     return ""
@@ -283,7 +288,7 @@ def tokens(text: str) -> list[str]:
 
 def _contains(signal: str, evidence: str, token_set: set[str]) -> bool:
     signal = signal.lower()
-    return signal in evidence if (" " in signal or re.search(r"[\u3400-\u9fff]", signal)) else signal in token_set
+    return signal in evidence if (" " in signal or not signal.isascii()) else signal in token_set
 
 
 def classify_subject(title: str, body: str) -> tuple[str, float, list[str]] | None:
@@ -383,13 +388,19 @@ def document_relationship(
     similarity is returned for graph construction, but callers should require a
     component of at least three files before moving anything on that evidence.
     """
-    left = f"{Path(left_name).stem} {left_text}".casefold()
-    right = f"{Path(right_name).stem} {right_text}".casefold()
-    for topic, groups, minimum in RELATIONSHIP_SIGNATURES:
+    left = " ".join(f"{Path(left_name).stem} {left_text}".casefold().split())
+    right = " ".join(f"{Path(right_name).stem} {right_text}".casefold().split())
+    for topic, groups, minimum, identity_group in RELATIONSHIP_SIGNATURES:
         left_groups = {index for index, group in enumerate(groups) if any(term.casefold() in left for term in group)}
         right_groups = {index for index, group in enumerate(groups) if any(term.casefold() in right for term in group)}
         shared_groups = left_groups & right_groups
-        if len(left_groups) >= minimum and len(right_groups) >= minimum and len(shared_groups) >= minimum:
+        if identity_group is not None and identity_group not in shared_groups:
+            if identity_group not in left_groups | right_groups:
+                continue
+            partner = right if identity_group in left_groups else left
+            if not any(term in partner for term in ("competition", "选拔赛", "真题")):
+                continue
+        if len(shared_groups) >= minimum:
             evidence = [next((term for term in groups[index] if term.casefold() in left and term.casefold() in right), groups[index][0]) for index in sorted(shared_groups)]
             return DocumentRelationship(min(.97, .76 + len(shared_groups) * .04), evidence[:8], topic, ["structured topic signature", "cross-folder content relation"])
 
@@ -406,17 +417,18 @@ def document_relationship(
 
 
 def specific_project_topic(path: Path, content: ExtractedContent) -> str | None:
-    evidence = f"{path.stem} {content.summary} {content.text[:12000]}".casefold()
+    evidence = " ".join(f"{path.stem} {content.summary} {content.text[:12000]}".casefold().split())
     ignored = {
         "PDF", "DOC", "DOCX", "PPT", "PPTX", "XLS", "XLSX", "TXT",
         "FINAL", "DRAFT", "COPY", "HW", "HOMEWORK", "ANSWERS", "SENIOR", "JUNIOR",
+        "AP", "IB",
     }
     acronym = next((
         token.upper() for token in re.findall(r"[A-Za-z][A-Za-z0-9]{1,7}", path.stem)
         if token == token.upper() and token.upper() not in ignored
     ), None)
-    subject_match = classify_subject(path.stem, f"{content.summary} {content.text[:12000]}")
-    if acronym and subject_match and subject_match[1] >= .82:
+    subject_match = classify_subject(path.stem, f"{content.summary} {content.text[:12000]}") if acronym else None
+    if subject_match and subject_match[1] >= .82:
         if any(term in evidence for term in ("olympiad", "competition", "contest", "practice", "problem set", "竞赛", "比赛", "题库", "真题")):
             purpose = "竞赛"
         elif any(term in evidence for term in ("research", "study", "paper", "研究", "论文")):
@@ -426,9 +438,9 @@ def specific_project_topic(path: Path, content: ExtractedContent) -> str | None:
         else:
             purpose = "项目"
         return f"{acronym}{subject_match[0]}{purpose}"
-    for topic, groups, minimum in RELATIONSHIP_SIGNATURES:
-        matched = sum(any(term.casefold() in evidence for term in group) for group in groups)
-        if matched >= minimum:
+    for topic, groups, minimum, identity_group in RELATIONSHIP_SIGNATURES:
+        matched = {i for i, group in enumerate(groups) if any(term.casefold() in evidence for term in group)}
+        if len(matched) >= minimum and (identity_group is None or identity_group in matched):
             return topic
     return None
 
@@ -489,7 +501,8 @@ def discover_profiles(roots: Iterable[Path], depth: int = 2) -> list[FolderProfi
             if level >= depth: directories[:] = []
             candidates.extend(current_path / name for name in directories)
         for folder in candidates:
-            if folder in seen: continue
+            folder = folder.resolve()
+            if folder in seen or not folder.is_relative_to(root): continue
             seen.add(folder)
             profile = build_profile(folder)
             if profile: profiles.append(profile)
@@ -530,90 +543,122 @@ def _protected_anchor(folder_name: str) -> str | None:
     return lowered if len(lowered) >= 2 else None
 
 
-def _intent_compatible(profile: FolderProfile, profiles: list[FolderProfile], query_text: str) -> bool:
-    path = Path(profile.path)
-    for container in profiles:
-        parent = Path(container.path)
-        try: path.relative_to(parent)
-        except ValueError: continue
+def _intent_compatible(folder: Path, roots: set[Path], query: str) -> bool:
+    # Inspect the actual ancestor chain. A parent with no sample files has no profile.
+    for parent in (folder, *folder.parents):
         anchor = _protected_anchor(parent.name)
-        if anchor and anchor not in query_text.casefold(): return False
-    return True
+        if anchor and anchor not in query:
+            return False
+        if parent in roots:
+            return True
+    return False
+
+
+def profiles_for_roots(roots: list[Path], cached: list[FolderProfile] | None = None) -> list[FolderProfile]:
+    resolved_roots = [root.expanduser().resolve() for root in roots]
+    uncovered = set(resolved_roots)
+    scoped = {}
+    for profile in cached if cached is not None else load_profiles():
+        # Stored paths are canonical at index time. Revalidate the actual selected
+        # destination below, so ordinary queries need no filesystem walk per profile.
+        folder = Path(profile.path)
+        for root in resolved_roots:
+            if folder.is_relative_to(root):
+                scoped[profile.path] = profile
+                uncovered.discard(root)
+    if uncovered:
+        scoped.update((p.path, p) for p in discover_profiles(r for r in resolved_roots if r in uncovered))
+    return list(scoped.values())
 
 
 def recommend(path: Path, roots: list[Path], profiles: list[FolderProfile] | None = None) -> Suggestion:
+    return recommend_from_content(path, roots, extract(path), profiles_for_roots(roots, profiles))
+
+
+def recommend_from_content(
+    path: Path, roots: list[Path], content: ExtractedContent, profile_list: list[FolderProfile]
+) -> Suggestion:
     path = path.expanduser().resolve()
-    content = extract(path)
+    resolved_roots = [root.expanduser().resolve() for root in roots]
+
     subject_match = classify_subject(path.stem, content.text)
     subject = subject_match[0] if subject_match else None
     confidence = subject_match[1] if subject_match else 0.0
-    profile_list = profiles if profiles is not None else load_profiles()
-    if not profile_list:
-        profile_list = discover_profiles(roots)
-    destination: Path | None = None
-    reason = ""
-    creates_folder = False
+
+    def suggestion_for(destination: Path, reason: str, confidence: float) -> Suggestion:
+        resolved = destination.resolve()
+        if destination != path.parent and not any(resolved.is_relative_to(root) for root in resolved_roots):
+            destination = path.parent
+            reason = "候选路径已超出所选归档目录，建议保留原位"
+            confidence = 0.45
+        proposed = suggest_filename(path, content, subject) or path.name
+        return Suggestion(str(path), str(destination), proposed, reason, confidence, not destination.exists())
 
     intent = strong_content_intent(content)
     if intent:
-        destination = roots[0].expanduser().resolve() / intent[0]
-        proposed = suggest_filename(path, content, subject) or path.name
-        return Suggestion(
-            str(path), str(destination), proposed,
-            f"强内容用途识别为“{intent[0]}”，优先于普通目录相似度",
-            intent[1], not destination.exists(),
-        )
+        return suggestion_for(resolved_roots[0] / intent[0],
+                              f"强内容用途识别为“{intent[0]}”，优先于普通目录相似度", intent[1])
 
     project_topic = specific_project_topic(path, content)
     if project_topic:
-        destination = roots[0].expanduser().resolve() / project_topic
-        proposed = suggest_filename(path, content, subject) or path.name
-        return Suggestion(
-            str(path), str(destination), proposed,
-            f"文件名项目标识与正文主题共同指向“{project_topic}”",
-            max(.92, confidence), not destination.exists(),
-        )
+        return suggestion_for(resolved_roots[0] / project_topic,
+                              f"文件名项目标识与正文主题共同指向“{project_topic}”", max(.92, confidence))
 
+    root_set = set(resolved_roots)
+    query = f"{content.text} {path.stem}".casefold()
     if subject:
         aliases = {subject.casefold(), *(alias.casefold() for alias in SUBJECTS[subject][0])}
-        destination = next((Path(profile.path) for profile in profile_list if Path(profile.path).name.casefold() in aliases), None)
+        destination = next((
+            folder for profile in profile_list
+            if (folder := Path(profile.path)).name.casefold() in aliases
+            and folder.is_dir() and _intent_compatible(folder.resolve(), root_set, query)
+        ), None)
         if destination:
             reason = f"层级学科识别为“学习 › {subject}”，并匹配已有目录"
         else:
-            destination = roots[0].expanduser().resolve() / subject
-            creates_folder = not destination.exists()
+            destination = resolved_roots[0] / subject
             reason = f"层级学科识别为“学习 › {subject}”"
     else:
         query_counter = Counter(tokens(f"{path.stem} {content.text[:10000]}"))
         query_vector = _vector(query_counter)
         scored: list[tuple[float, FolderProfile]] = []
+        title_terms = set(tokens(path.stem))
         for profile in profile_list:
-            if Path(profile.path) == path.parent or not _intent_compatible(profile, profile_list, content.text + " " + path.stem): continue
+            folder = Path(profile.path)
+            if folder == path.parent or not _intent_compatible(folder, root_set, query): continue
             if profile.sampled_files < 2 or profile.coherence < 0.18: continue
             semantic = _cosine(query_vector, profile.weights)
-            path_terms = set(tokens(Path(profile.path).name))
-            overlap = len(set(tokens(path.stem)) & path_terms)
+            path_terms = set(tokens(folder.name))
+            overlap = len(title_terms & path_terms)
             score = semantic * (0.72 + min(0.28, profile.coherence * 0.28)) + min(0.18, overlap * 0.09)
             scored.append((score, profile))
         scored.sort(key=lambda item: item[0], reverse=True)
+        # Resolve only the best two eligible paths. A moved or relinked folder
+        # must still satisfy both the selected-root and project-intent checks.
+        finalists = []
+        for score, profile in scored:
+            folder = Path(profile.path)
+            if folder.is_dir() and _intent_compatible(folder.resolve(), root_set, query):
+                finalists.append((score, profile))
+                if len(finalists) == 2:
+                    break
+        scored = finalists
         if scored and scored[0][0] >= 0.20 and scored[0][0] - (scored[1][0] if len(scored) > 1 else 0) >= 0.05:
             destination = Path(scored[0][1].path)
             confidence = min(0.94, 0.56 + scored[0][0] * 0.8)
             reason = "对比式内容检索、目录一致度与用途门控一致指向该目录"
         else:
-            category_scores = [(name, sum(term in content.text.casefold() or term in path.stem.casefold() for term in terms)) for name, terms in GENERAL_CATEGORIES.items()]
+            category_scores = [(name, sum(term in query for term in terms)) for name, terms in GENERAL_CATEGORIES.items()]
             category_scores.sort(key=lambda item: item[1], reverse=True)
             if category_scores and category_scores[0][1] >= 2 and (len(category_scores) == 1 or category_scores[0][1] > category_scores[1][1]):
-                destination = roots[0].expanduser().resolve() / category_scores[0][0]
-                creates_folder = not destination.exists()
+                destination = resolved_roots[0] / category_scores[0][0]
                 confidence = 0.68
                 reason = f"正文中多个独立证据指向“{category_scores[0][0]}”"
             else:
                 destination = path.parent
                 confidence = 0.45
                 reason = "证据不足或候选太接近，建议保留原位"
-    proposed = suggest_filename(path, content, subject) or path.name
-    return Suggestion(str(path), str(destination), proposed, reason, confidence, creates_folder)
+    return suggestion_for(destination, reason, confidence)
 
 
 def collision_safe_destination(folder: Path, name: str) -> Path:

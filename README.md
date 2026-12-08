@@ -105,7 +105,7 @@ macOS 的权限必须由用户在系统设置中明确批准，应用不会也�
 - **自动**：优先尝试 Apple Foundation Models；不可用时使用内置语义引擎。若本机已有 Ollama embedding 模型，也会在稀疏检索证据不足时用它召回候选，再交给目录主题、关系图、层级冲突和置信度门控复核。
 - **Apple 本机模型**：显式使用兼容系统上的 Apple Foundation Models，失败后安全回退。
 - **Ollama**：只连接 `127.0.0.1:11434`。高准确率配置使用 `qwen3-embedding:4b` 做批量语义召回、`qwen3:4b` 只重排最接近的少量候选；embedding 不会单独批准移动。两者各约 2.5 GB，建议预留约 6 GB 模型空间；未安装或服务离线时自动安全降级，不阻断保存流程。
-- **DeepSeek API**：可选云端增强，默认模型 `deepseek-flash`。密钥只保存在 macOS 钥匙串；默认仅发送文件名、类型、实体、目录末级名称和裁剪后的摘要，不上传原文件。
+- **DeepSeek API**：可选云端增强，默认模型 `deepseek-flash`。密钥在设置的隐藏输入框中启用，仅在本次运行中使用，退出后自动清除。默认仅发送文件名、类型、实体、目录末级名称和裁剪后的摘要，不上传原文件。
 - **内置本地引擎**：完全离线、无额外依赖。
 
 Apple、Vision、Natural Language、Spotlight 与 Quick Look 路径都在本机执行；Ollama 模式也被限制为本机回环地址。只有主动选择 DeepSeek API 时才会联网，且可选择是否发送最多 4,000 字符的详细内容。
@@ -155,12 +155,14 @@ open dist/SavePilot.app
 - `FolderMonitor.swift`：递归 FSEvents 监测与写入稳定性判断。
 - `SystemIntegration.swift`：保存面板只读识别与权限入口。
 - `SuggestionEngine.swift` / `AppleFoundationRecommender.swift` / `OllamaRecommender.swift`：多级推荐引擎。
-- `DeepSeekRecommender.swift` / `KeychainStore.swift`：可选云端分类与钥匙串密钥管理。
+- `DeepSeekRecommender.swift`：可选云端分类，使用本次会话提供的密钥。
 - `LearningStore.swift`：本机 RAG 式个人记忆、按主题分簇的正负反馈学习与新主题聚类门槛。
 - `AcademicSubjectClassifier.swift` / `UserProfileStore.swift` / `FileNameSuggester.swift`：学科层级、渐进式个人画像与内容感知命名。
 - `FolderKnowledgeIndex.swift` / `EvidenceRanker.swift`：自适应抽样真实内容，构建可增量更新的本地混合 RAG、知识图谱/超图主题索引，并执行多路排序融合与低置信度拒绝。
 - `SeriesConsensus.swift`：对编号批次文件执行保守的项目级一致性校准。
 - `DocumentRelationshipEngine.swift`：建立跨目录文件关系、识别可复用项目簇，并阻断困难混淆对。
 - `FileMover.swift`：确认移动、冲突保护和撤销。
+
+[100x better 多目标对照测试与复现](Docs/100x-better.md)
 
 产品边界、评估方法和路线图见 [`Docs/PRD.md`](Docs/PRD.md)；困难样本、文件关系图与模型/API 取舍见 [`Docs/ACCURACY.md`](Docs/ACCURACY.md)。基础合成 Oracle 回归可用 `zsh Scripts/run-oracle-eval.sh`；全新且独立的对抗测试集可用 `zsh Scripts/run-oracle-v2-eval.sh`，它另外覆盖错文件名、OCR 噪声、发布顺序、关系硬负例和父子目录图。两者用于防止规则回退，不等同于真实个人文件的准确率。

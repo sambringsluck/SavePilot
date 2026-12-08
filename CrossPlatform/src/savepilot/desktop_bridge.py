@@ -17,8 +17,8 @@ from .core import (
     data_directory,
     discover_profiles,
     extract,
-    load_profiles,
-    recommend,
+    profiles_for_roots,
+    recommend_from_content,
     save_profiles,
 )
 
@@ -31,19 +31,10 @@ def _write(payload: object) -> None:
     print(json.dumps(payload, ensure_ascii=False))
 
 
-def _profiles_for_roots(roots: list[Path]):
-    cached = []
-    for profile in load_profiles():
-        profile_path = Path(profile.path)
-        if any(profile_path == root or root in profile_path.parents for root in roots):
-            cached.append(profile)
-    return cached or discover_profiles(roots)
-
-
 def _suggestion_payload(path: Path, roots: list[Path], profiles=None) -> dict[str, object]:
-    profiles = profiles if profiles is not None else _profiles_for_roots(roots)
-    suggestion = recommend(path, roots, profiles)
+    profiles = profiles if profiles is not None else profiles_for_roots(roots)
     content = extract(path)
+    suggestion = recommend_from_content(path, roots, content, profiles)
     actionable = (
         Path(suggestion.destination).resolve() != path.parent.resolve()
         or suggestion.proposed_file_name.casefold() != path.name.casefold()
@@ -67,7 +58,7 @@ def command_analyze(args: argparse.Namespace) -> int:
 
 def command_scan(args: argparse.Namespace) -> int:
     roots = _roots(args.root)
-    profiles = _profiles_for_roots(roots)
+    profiles = profiles_for_roots(roots)
     candidates: list[Path] = []
     for watched in _roots(args.watch):
         try:

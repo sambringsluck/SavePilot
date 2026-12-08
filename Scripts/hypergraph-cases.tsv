@@ -1,0 +1,35 @@
+split	corpus	regime	expect	query
+dev	A	sparse-pair	Keel	sienna foil
+dev	A	same-project	Keel	spar rigging mast lashing
+dev	A	polysemy	Plume	foil varnish pigment brush
+dev	A	generic-template	KEEP	brief revision owner status
+dev	A	ocr	Keel	sienn4 spar mast rigging
+dev	A	mixed-outlier	KEEP	citation bibliography sienna
+dev	A	insufficient	KEEP	sienna
+dev	A	insufficient	KEEP	please take another look
+test	B	sparse-pair	Ledger	crane bond
+test	B	sparse-pair	Estuary	crane bank
+test	B	same-project	Ledger	coupon issuer maturity credit
+test	B	same-project	Beacon	lantern flash lens battery
+test	B	polysemy	Estuary	bond clay and silt deposited on delta
+test	B	polysemy	Ledger	bond yield and rate at maturity
+test	B	generic-template	KEEP	review sheet owner status
+test	B	generic-template	KEEP	sheet status review
+test	B	ocr	Ledger	cr4ne coupon maturity credit
+test	B	ocr	Estuary	f1ood silt wetland delta
+test	B	mixed-outlier	KEEP	citation extract crane
+test	B	insufficient	KEEP	crane
+test	B	insufficient	KEEP	file to follow shortly
+test	C	sparse-pair	Stage	violet cast
+test	C	sparse-pair	Foundry	violet furnace
+test	C	same-project	Stage	lighting cue rehearsal stage
+test	C	same-project	Atelier	glaze kiln pottery stoneware
+test	C	polysemy	Foundry	cast alloy anneal temperature
+test	C	polysemy	Stage	cast rehearsal costume cues
+test	C	generic-template	KEEP	form owner signoff review
+test	C	generic-template	KEEP	review signoff form
+test	C	ocr	Stage	c4st rehearsal costume lighting
+test	C	ocr	Foundry	annea1 violet furnace billet
+test	C	mixed-outlier	KEEP	quotation bibliography cast
+test	C	insufficient	KEEP	violet
+test	C	insufficient	KEEP	please take a second look
