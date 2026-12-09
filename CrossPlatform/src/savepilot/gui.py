@@ -8,6 +8,7 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
+from . import review_store
 from .core import confirm_move, extract, profiles_for_roots, recommend_from_content
 
 
@@ -44,7 +45,8 @@ class SavePilotGUI:
         self.reason = tk.Text(right, height=9, wrap="word", state="disabled")
         self.reason.grid(row=4, column=0, sticky="nsew", pady=14)
         buttons = ttk.Frame(right); buttons.grid(row=5, column=0, sticky="e")
-        ttk.Button(buttons, text="跳过", command=self._dismiss).pack(side=tk.LEFT, padx=4)
+        ttk.Button(buttons, text="稍后", command=self._dismiss).pack(side=tk.LEFT, padx=4)
+        ttk.Button(buttons, text="保留原位", command=self._keep).pack(side=tk.LEFT, padx=4)
         ttk.Button(buttons, text="确认存放", command=self._confirm).pack(side=tk.LEFT, padx=4)
         right.columnconfigure(0, weight=1); right.rowconfigure(4, weight=1)
 
@@ -54,7 +56,7 @@ class SavePilotGUI:
             try:
                 for item in folder.iterdir():
                     if item.is_file() and not item.name.startswith("."):
-                        stat = item.stat(); result[item] = (stat.st_mtime_ns, stat.st_size)
+                        result[item] = review_store.revision(item)
             except OSError: pass
         return result
 
@@ -67,20 +69,42 @@ class SavePilotGUI:
             stable = self._snapshot()
             for path in changed:
                 if stable.get(path) == current[path]:
-                    self.events.put(recommend_from_content(path, self.roots, extract(path), self.profiles))
+                    try:
+                        pending = review_store.analyze_pending(
+                            path, lambda: recommend_from_content(path, self.roots, extract(path), self.profiles))
+                    except OSError:
+                        continue
+                    if pending:
+                        self.events.put(pending)
             # Files created or modified during the second sample must be retried.
             self.known = {path: stamp for path, stamp in current.items() if stable.get(path) == stamp}
 
     def _drain(self):
         while not self.events.empty():
-            item = self.events.get(); self.items.append(item); self.listbox.insert(tk.END, Path(item.source).name)
-            if len(self.items) == 1: self.listbox.selection_set(0); self._select()
+            stamp, item = self.events.get()
+            source = Path(item.source)
+            try:
+                if review_store.revision(source) != stamp or review_store.handled(source, stamp):
+                    continue
+            except OSError:
+                continue
+            index = next((i for i, (_, queued) in enumerate(self.items) if queued.source == item.source), None)
+            if index is None:
+                self.items.append((stamp, item))
+                self.listbox.insert(tk.END, source.name)
+                if len(self.items) == 1:
+                    self.listbox.selection_set(0)
+                    self._select()
+            elif self.items[index][0] != stamp:
+                self.items[index] = (stamp, item)
+                if index in self.listbox.curselection():
+                    self._select()
         self.root.after(300, self._drain)
 
     def _select(self):
         selected = self.listbox.curselection()
         if not selected: return
-        item = self.items[selected[0]]
+        _, item = self.items[selected[0]]
         self.path_var.set(item.destination); self.name_var.set(item.proposed_file_name)
         if item.changes_name:
             self.name_label.grid(row=2, column=0, sticky="w")
@@ -95,14 +119,27 @@ class SavePilotGUI:
         selected = self.listbox.curselection()
         if selected: self._remove(selected[0])
 
+    def _keep(self):
+        self._decide(keep=True)
+
     def _confirm(self):
+        self._decide(keep=False)
+
+    def _decide(self, keep):
         selected = self.listbox.curselection()
         if not selected: return
-        index = selected[0]; item = self.items[index]
+        index = selected[0]
+        stamp, item = self.items[index]
         try:
-            target = confirm_move(item, Path(self.path_var.get()), self.name_var.get())
-            messagebox.showinfo("SavePilot", f"已存放到：\n{target}")
+            target, _ = review_store.decide(
+                Path(item.source), stamp, None if keep else
+                lambda: confirm_move(item, Path(self.path_var.get()), self.name_var.get()))
             self._remove(index)
+            if not keep:
+                messagebox.showinfo("SavePilot", f"已存放到：\n{target}")
+        except (review_store.OutdatedReview, FileNotFoundError) as error:
+            self._remove(index)
+            messagebox.showerror("SavePilot", str(error))
         except OSError as error:
             messagebox.showerror("SavePilot", str(error))
 

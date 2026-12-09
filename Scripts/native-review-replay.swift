@@ -34,6 +34,12 @@ struct ReviewReplay {
         let scenario = CommandLine.arguments[2]
         let inbox = Replay.home.appendingPathComponent("Inbox", isDirectory: true)
         let model = AppModel()
+        #if REVIEW_RECEIPTS
+        if scenario.hasPrefix("receipt-") {
+            try await testReceipts(model, inbox: inbox, scenario: scenario)
+            return
+        }
+        #endif
         #if REVIEW_ACTIONS
         if scenario == "review-actions" {
             try testReviewActions(model: model, inbox: inbox)
@@ -135,6 +141,142 @@ struct ReviewReplay {
         model.confirmEditedPath(inbox.path, fileName: "Project", for: relocation)
         precondition(model.suggestions.count == 1 && model.suggestions[0].finalDestinationFolder.path == originalFolder.path)
         print("Passed keep, rename, extension preservation, move, edited name, undo and folder dependency retargeting.")
+    }
+    #endif
+
+    #if REVIEW_RECEIPTS
+    @MainActor private static func testReceipts(_ model: AppModel, inbox: URL, scenario: String) async throws {
+        let fm = FileManager.default
+        let archive = Replay.home.appendingPathComponent("Archive")
+        for dir in [inbox, archive] { try fm.createDirectory(at: dir, withIntermediateDirectories: true) }
+        let keep = inbox.appendingPathComponent("keep.txt")
+        let rejected = inbox.appendingPathComponent("rejected.txt")
+        let renamed = inbox.appendingPathComponent("renamed.txt")
+        let replacement = inbox.appendingPathComponent("new-at-same-path.txt")
+        let unconfirmed = inbox.appendingPathComponent("pending.txt")
+        let original = inbox.appendingPathComponent("moved.txt")
+        let occupied = archive.appendingPathComponent("moved.txt")
+        let actual = archive.appendingPathComponent("moved 2.txt")
+        let history = Replay.home.appendingPathComponent("move-history.json")
+        let store = ReviewedFileStore()
+        func row(_ url: URL, _ folder: URL, _ name: String? = nil) -> FileSuggestion {
+            FileSuggestion(id: UUID(), source: url, destinationFolder: folder,
+                proposedFolderName: "", reason: "test", summary: "", confidence: 0.6,
+                createsFolder: false, detectedAt: Date(), proposedFileName: name)
+        }
+        func settle() async throws {
+            await model.relationshipScanTask?.value
+            let until = Date().addingTimeInterval(30)
+            while model.processingQueue {
+                guard Date() < until else { throw NSError(domain: "ReviewQueueTimedOut", code: 1) }
+                try await Task.sleep(nanoseconds: 2_000_000)
+            }
+        }
+        if scenario == "receipt-seed" {
+            for file in [keep, rejected, replacement, unconfirmed, original, occupied] {
+                try Data("fixture".utf8).write(to: file)
+            }
+            for file in [keep, replacement] {
+                let item = row(file, inbox)
+                model.suggestions = [item]
+                model.confirm(item)
+            }
+            let declined = row(rejected, archive)
+            model.suggestions = [declined]
+            model.dismiss(declined)
+            let renameSource = inbox.appendingPathComponent("rename-me.txt")
+            try Data("rename".utf8).write(to: renameSource)
+            let rename = row(renameSource, inbox, renamed.lastPathComponent)
+            model.suggestions = [rename]
+            model.confirm(rename)
+            let move = row(original, archive)
+            model.suggestions = [move]
+            model.confirm(move)
+            precondition(model.moveHistory.first?.destinationPath == actual.path)
+            try JSONEncoder().encode(model.moveHistory).write(to: history)
+            for url in [keep, rejected, renamed, actual, replacement] { precondition(store.contains(url)) }
+            precondition(!store.contains(occupied) && !store.contains(unconfirmed))
+            model.suggestions = [row(unconfirmed, archive)] // Simulate closing the review window.
+            print("Persisted keep, rejection-as-keep, rename and collision-resolved move; pending row stays unreviewed.")
+            return
+        }
+        if scenario == "receipt-startup" {
+            await model.startInitialAnalysis()
+            try await settle()
+            precondition(model.suggestions.map(\.source.standardizedFileURL.path) == [unconfirmed.standardizedFileURL.path])
+            print("Cold startup recovered only the outstanding file.")
+            return
+        }
+        for url in [keep, rejected, renamed, actual, replacement] {
+            precondition(store.contains(url))
+            model.enqueueFile(url)              // Live monitor path
+            model.enqueueFile(url, allowExisting: true)
+        }
+        try await settle()
+        precondition(model.suggestions.isEmpty && Replay.events.isEmpty)
+        // The outstanding file is deliberately older than all completed files.
+        try fm.setAttributes([.modificationDate: Date(timeIntervalSince1970: 1_600_000_000)], ofItemAtPath: unconfirmed.path)
+        model.analyzeExistingFiles(limit: 1)
+        try await settle()
+        precondition(model.suggestions.map(\.source.standardizedFileURL.path) == [unconfirmed.standardizedFileURL.path], "Expected pending file, got \(model.suggestions.map(\.source.path)); status=\(model.existingScanStatus)")
+        model.confirm(rowForKeep(model.suggestions[0], in: inbox))
+        let oldDate = try fm.attributesOfItem(atPath: keep.path)[.modificationDate] as! Date
+        try Data("changed".utf8).write(to: keep)
+        try fm.setAttributes([.modificationDate: oldDate], ofItemAtPath: keep.path)
+        try Data("fixture".utf8).write(to: replacement, options: .atomic)
+        for file in [keep, replacement] {
+            precondition(!store.contains(file))
+            model.enqueueFile(file, allowExisting: true)
+        }
+        try await settle()
+        precondition(Set(model.suggestions.map(\.source.path)) == [keep.path, replacement.path])
+        model.moveHistory = try JSONDecoder().decode([MoveRecord].self, from: Data(contentsOf: history))
+        model.undoLastMove()
+        precondition(fm.fileExists(atPath: original.path) && !store.contains(original) && !store.contains(actual))
+        model.enqueueFile(original, allowExisting: true)
+        try await settle()
+        precondition(model.suggestions.contains { $0.source.path == original.path })
+        let legacy = Replay.home.appendingPathComponent("legacy.txt")
+        try Data("legacy".utf8).write(to: legacy)
+        let oldMove = try FileMover.move(legacy, to: archive)
+        let target = URL(fileURLWithPath: oldMove.destinationPath)
+        precondition(!store.contains(target))
+        store.importLegacyMoves([oldMove])
+        precondition(store.contains(target), "A recent unchanged historical move should be recognized")
+        try await Task.sleep(nanoseconds: 20_000_000)
+        try Data("legacy".utf8).write(to: target, options: .atomic)
+        store.importLegacyMoves([oldMove])
+        precondition(!store.contains(target), "Historical paths must not mark replacement files reviewed")
+        // A failed operation must not generate a receipt.
+        let failed = row(keep, target)
+        model.suggestions = [failed]
+        model.confirm(failed)
+        precondition(!store.contains(keep) && model.suggestions.contains(where: { $0.id == failed.id }))
+
+        let project = inbox.appendingPathComponent("Project")
+        try fm.createDirectory(at: project, withIntermediateDirectories: true)
+        let done = project.appendingPathComponent("done.txt")
+        let unseen = project.appendingPathComponent("unseen.txt")
+        for file in [done, unseen] { try Data("fixture".utf8).write(to: file) }
+        let decided = row(done, project)
+        model.suggestions = [decided]
+        model.confirm(decided)
+        let relocation = row(project, archive)
+        model.suggestions = [relocation]
+        model.confirm(relocation)
+        let relocated = archive.appendingPathComponent("Project")
+        precondition(store.contains(relocated.appendingPathComponent("done.txt")))
+        precondition(!store.contains(relocated.appendingPathComponent("unseen.txt")))
+        model.undoLastMove()
+        precondition(store.contains(done) && !store.contains(unseen) && !store.contains(project))
+        print("Legacy unchanged destinations migrated conservatively; failed moves and untouched children remain eligible.")
+        print("Fresh process suppressed completed versions, filled a one-file quota, and re-reviewed edited, replaced and undone files.")
+    }
+
+    private static func rowForKeep(_ item: FileSuggestion, in folder: URL) -> FileSuggestion {
+        FileSuggestion(id: item.id, source: item.source, destinationFolder: folder, proposedFolderName: "",
+            reason: item.reason, summary: item.summary, confidence: item.confidence,
+            createsFolder: false, detectedAt: item.detectedAt, proposedFileName: item.source.lastPathComponent)
     }
     #endif
 

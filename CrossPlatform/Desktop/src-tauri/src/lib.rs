@@ -65,7 +65,7 @@ async fn engine_json(app: &AppHandle, arguments: Vec<String>) -> Result<Value, S
 
 #[tauri::command]
 async fn analyze_file(app: AppHandle, path: String, roots: Vec<String>) -> Result<Value, String> {
-    let mut arguments = vec!["analyze".into(), "--file".into(), path];
+    let mut arguments = vec!["analyze".into(), "--review".into(), "--file".into(), path];
     for root in roots {
         arguments.extend(["--root".into(), root]);
     }
@@ -79,7 +79,7 @@ async fn scan_existing(
     roots: Vec<String>,
     limit: u16,
 ) -> Result<Value, String> {
-    let mut arguments = vec!["scan".into(), "--limit".into(), limit.to_string()];
+    let mut arguments = vec!["scan".into(), "--review".into(), "--limit".into(), limit.to_string()];
     for path in watched {
         arguments.extend(["--watch".into(), path]);
     }
@@ -95,6 +95,7 @@ async fn confirm_suggestion(
     source: String,
     destination: String,
     name: String,
+    revision: String,
 ) -> Result<Value, String> {
     engine_json(
         &app,
@@ -103,9 +104,15 @@ async fn confirm_suggestion(
             "--source".into(), source,
             "--destination".into(), destination,
             "--name".into(), name,
+            "--revision".into(), revision,
         ],
     )
     .await
+}
+
+#[tauri::command]
+async fn keep_suggestion(app: AppHandle, source: String, revision: String) -> Result<Value, String> {
+    engine_json(&app, vec!["keep".into(), "--source".into(), source, "--revision".into(), revision]).await
 }
 
 #[tauri::command]
@@ -433,7 +440,7 @@ pub fn run() {
             #[cfg(desktop)]
             app.handle().plugin(tauri_plugin_autostart::init(
                 tauri_plugin_autostart::MacosLauncher::LaunchAgent,
-                None,
+                Some(vec!["--background"]),
             ))?;
 
             let show = MenuItem::with_id(app, "show", "打开 SavePilot", true, None::<&str>)?;
@@ -462,17 +469,22 @@ pub fn run() {
                 tray = tray.icon(icon.clone());
             }
             tray.build(app)?;
+            if !background_launch() {
+                show_main_window(app.handle());
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             analyze_file,
             scan_existing,
             confirm_suggestion,
+            keep_suggestion,
             rebuild_index,
             engine_doctor,
             warm_folder_index,
             search_folders,
             check_for_update,
+            show_first_setup,
         ])
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
@@ -480,8 +492,25 @@ pub fn run() {
                 let _ = window.hide();
             }
         })
-        .run(tauri::generate_context!())
-        .expect("error while running SavePilot");
+        .build(tauri::generate_context!())
+        .expect("error while building SavePilot")
+        .run(|_app, _event| {
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { has_visible_windows: false, .. } = _event {
+                show_main_window(_app);
+            }
+        });
+}
+
+fn background_launch() -> bool {
+    std::env::args_os().skip(1).any(|arg| arg == "--background")
+}
+
+#[tauri::command]
+fn show_first_setup(app: AppHandle) {
+    if background_launch() {
+        show_main_window(&app);
+    }
 }
 
 fn show_main_window(app: &AppHandle) {

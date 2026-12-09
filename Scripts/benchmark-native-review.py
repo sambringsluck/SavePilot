@@ -2,7 +2,7 @@
 
 Requires Swift and the fixture dependencies used by evaluate-file-formats.py.
 Each process gets a fresh synthetic home, in-memory preferences, and the same
-source/target documents. Timing stops where the app requests the review window.
+source/target documents. Timing stops once each review decision and its diagnostics have been published.
 """
 import argparse
 import json
@@ -24,7 +24,7 @@ APP_INIT = """    init() {
 """
 
 
-def isolated_source(name, source):
+def isolated_source(name, source, *, keep_activation=False):
     source = source.replace("FileManager.default.homeDirectoryForCurrentUser", "Replay.home")
     source = source.replace("UserDefaults", "ReplayDefaults")
     if name != "AppModel":
@@ -43,8 +43,14 @@ def isolated_source(name, source):
         original = "private func " + entry + "("
         assert source.count(original) == 1
         source = source.replace(original, "func " + entry + "(")
-    return source.replace("NSApp.activate(ignoringOtherApps: true)",
-                          "Replay.events.append(DispatchTime.now().uptimeNanoseconds)")
+    # Record the same decision-ready boundary on both revisions. Earlier
+    # versions activated the app here; suppress that UI effect in timed runs.
+    diagnostics = source.index("        SavePanelObserver.writeRuntimeDiagnostics(RuntimeDiagnostics(")
+    end = source.index("\n        ))", diagnostics) + len("\n        ))")
+    source = source[:end] + "\n        Replay.events.append(DispatchTime.now().uptimeNanoseconds)" + source[end:]
+    for name in ("processingQueue", "relationshipScanTask"):
+        source = source.replace("private var " + name, "var " + name)
+    return source if keep_activation else source.replace("NSApp.activate(ignoringOtherApps: true)", "()")
 
 
 def compile_binaries(build, revision, versions=("baseline", "candidate"), optimization="-O"):
@@ -66,6 +72,8 @@ def compile_binaries(build, revision, versions=("baseline", "candidate"), optimi
             content = (path.read_text() if name == "candidate" else
                        subprocess.check_output(["git", "show", f"{revision}:{path.relative_to(ROOT)}"],
                                                cwd=ROOT, text=True))
+            if path.stem == "ReviewedFileStore":
+                flags.extend(["-D", "REVIEW_RECEIPTS"])
             if path.stem == "Models" and "enum ReviewAction" in content:
                 flags += ["-D", "REVIEW_ACTIONS"]
             if path.stem == "AppModel" and "func useDeepSeekKeyForSession()" in content:
@@ -160,6 +168,9 @@ def main():
                 compile_binaries(build, args.baseline)
         if args.actions_only:
             subprocess.run([build / "candidate", tmp, "review-actions"], check=True)
+            receipts = tmp / "receipt-restart"
+            for scenario in ("receipt-seed", "receipt-startup", "receipt-restart"):
+                subprocess.run([build / "candidate", receipts, scenario], timeout=120, check=True)
         elif args.credentials_only:
             subprocess.run([build / "candidate", tmp, "credential"], check=True)
         elif not args.build_only:

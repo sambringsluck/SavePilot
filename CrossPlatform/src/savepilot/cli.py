@@ -10,7 +10,7 @@ import time
 from dataclasses import asdict
 from pathlib import Path
 
-from . import __version__
+from . import __version__, review_store
 from .core import (
     confirm_move,
     data_directory,
@@ -39,8 +39,12 @@ def _print_suggestion(suggestion, as_json: bool = False) -> None:
     print(f"原因: {suggestion.reason}")
 
 
-def _interactive_confirm(suggestion) -> None:
-    answer = input("确认存放？[y]确认 [e]编辑 [s]跳过: ").strip().lower()
+def _interactive_confirm(suggestion, stamp: str) -> None:
+    answer = input("确认存放？[y]确认 [e]编辑 [k]保留原位 [s]稍后: ").strip().lower()
+    if answer in {"k", "keep"}:
+        review_store.decide(Path(suggestion.source), stamp)
+        print("已保留原位。")
+        return
     if answer not in {"y", "yes", "e", "edit"}:
         print("已跳过，文件未改变。")
         return
@@ -51,7 +55,7 @@ def _interactive_confirm(suggestion) -> None:
         raw_name = input(f"文件名 [{name}]: ").strip()
         if raw_folder: folder = Path(raw_folder).expanduser()
         if raw_name: name = raw_name
-    moved = confirm_move(suggestion, folder, name)
+    moved, _ = review_store.decide(Path(suggestion.source), stamp, lambda: confirm_move(suggestion, folder, name))
     print(f"已存放: {moved}")
 
 
@@ -83,21 +87,22 @@ def command_analyze(args: argparse.Namespace) -> int:
     roots = _paths(args.root)
     if not roots:
         roots = [Path(args.file).expanduser().resolve().parent]
-    suggestion = recommend(Path(args.file), roots)
+    source = Path(args.file)
+    stamp = review_store.revision(source)
+    suggestion = recommend(source, roots)
     _print_suggestion(suggestion, args.json)
     if args.interactive and not args.json:
-        _interactive_confirm(suggestion)
+        _interactive_confirm(suggestion, stamp)
     return 0
 
 
-def _snapshot(folders: list[Path]) -> dict[Path, tuple[int, int]]:
-    result: dict[Path, tuple[int, int]] = {}
+def _snapshot(folders: list[Path]) -> dict[Path, str]:
+    result: dict[Path, str] = {}
     for folder in folders:
         try:
             for item in folder.iterdir():
                 if item.is_file() and not item.name.startswith("."):
-                    stat = item.stat()
-                    result[item] = (stat.st_mtime_ns, stat.st_size)
+                    result[item] = review_store.revision(item)
         except OSError:
             continue
     return result
@@ -120,10 +125,15 @@ def command_watch(args: argparse.Namespace) -> int:
             stable = _snapshot(watched)
             for path in changed:
                 if path not in stable or stable[path] != current[path]: continue
-                suggestion = recommend_from_content(path, roots, extract(path), profiles)
-                print()
-                _print_suggestion(suggestion)
-                _interactive_confirm(suggestion)
+                try:
+                    pending = review_store.analyze_pending(path, lambda: recommend_from_content(path, roots, extract(path), profiles))
+                    if pending:
+                        stamp, suggestion = pending
+                        print()
+                        _print_suggestion(suggestion)
+                        _interactive_confirm(suggestion, stamp)
+                except (FileNotFoundError, review_store.OutdatedReview):
+                    continue
             # Files created or modified during the second sample must be retried.
             previous = {path: stamp for path, stamp in current.items() if stable.get(path) == stamp}
     except KeyboardInterrupt:

@@ -263,7 +263,7 @@ struct MenuBarView: View {
                 ForEach(model.suggestions.prefix(4)) { suggestion in
                     Button {
                         model.selectedSuggestionID = suggestion.id
-                        openWindow(id: "review")
+                        ReviewWindowPresenter.show(model: model, openWindow: openWindow)
                     } label: {
                         HStack {
                             Image(systemName: "doc")
@@ -283,14 +283,14 @@ struct MenuBarView: View {
             }
 
             Divider()
-            Button("打开审核窗口") { openWindow(id: "review") }
+            OpenReviewButton(model: model)
             Button("扫描现有文件") {
                 model.analyzeExistingFiles()
-                openWindow(id: "review")
             }
             Button("检查文件夹归类…") {
-                model.chooseAndAuditFolder()
-                openWindow(id: "review")
+                if model.chooseAndAuditFolder() {
+                    ReviewWindowPresenter.show(model: model, openWindow: openWindow)
+                }
             }
             .disabled(model.folderAuditRunning)
             Button("撤销上次移动") { model.undoLastMove() }

@@ -19,6 +19,8 @@ jobs:
         run: zsh Scripts/build-app.sh release
       - name: Run native regression suite
         run: zsh Scripts/run-self-test.sh
+      - name: Verify review decisions across restarts
+        run: python3 Scripts/benchmark-native-review.py --actions-only
       - name: Package app
         run: |
           ditto -c -k --sequesterRsrc --keepParent dist/SavePilot.app SavePilot-macOS.zip

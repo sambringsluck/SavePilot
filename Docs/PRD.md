@@ -43,6 +43,8 @@ After the file becomes stable on disk:
 7. Recommend an existing folder, a reusable new folder, or abstention.
 8. If the filename is low-information, propose an editable content-derived name while preserving the extension.
 9. Move and/or rename only after confirmation.
+10. Record the completed decision against the version kept or the actual destination after a successful operation. Rescans and restarts should skip that version. A changed or replaced file is eligible again.
+11. Queue newly discovered files in the background so that users can open the review window when ready.
 
 A project-intent gate separates topical similarity from destination purpose. A mixed submission folder may contain copied references that resemble an incoming file; that resemblance is insufficient unless the folder has a coherent majority theme or the current file names the project anchor.
 

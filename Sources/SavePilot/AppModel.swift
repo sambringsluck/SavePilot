@@ -9,7 +9,6 @@ final class AppModel: ObservableObject {
     @Published var destinationRoots: [DestinationRoot] = []
     @Published var suggestions: [FileSuggestion] = []
     @Published var selectedSuggestionID: UUID?
-    @Published var ignoredPaths: Set<String> = []
     @Published var moveHistory: [MoveRecord] = []
     @Published var state: ReviewState = .waiting
     @Published var launchAtLogin = false
@@ -64,31 +63,10 @@ final class AppModel: ObservableObject {
     private var processingQueue = false
     private var recentContentByPath: [String: ExtractedContent] = [:]
     private let relationshipGraph = RelationshipGraphCache()
+    private let reviewedFiles = ReviewedFileStore()
     private var contentRevisions: [String: ContentRevision] = [:]
 
     private var publishedRevisions: [UUID: ContentRevision] = [:]
-
-    private struct ContentRevision: Equatable {
-        let device: dev_t
-        let inode: ino_t
-        let size: off_t
-        let modifiedSeconds: Int
-        let modifiedNanoseconds: Int
-        let changedSeconds: Int
-        let changedNanoseconds: Int
-
-        init?(_ url: URL) {
-            var info = stat()
-            guard stat(url.path, &info) == 0 else { return nil }
-            device = info.st_dev
-            inode = info.st_ino
-            size = info.st_size
-            modifiedSeconds = info.st_mtimespec.tv_sec
-            modifiedNanoseconds = info.st_mtimespec.tv_nsec
-            changedSeconds = info.st_ctimespec.tv_sec
-            changedNanoseconds = info.st_ctimespec.tv_nsec
-        }
-    }
 
     private var hasStartedInitialAnalysis = false
     private var relationshipScanTask: Task<Void, Never>?
@@ -292,21 +270,25 @@ final class AppModel: ObservableObject {
             groups.append(group.sorted { $0.modified > $1.modified })
         }
         let totalCount = groups.reduce(0) { $0 + $1.count }
+        // Keep reviewed documents as possible evidence for their peers while
+        // allocating every review slot to a file version still awaiting a decision.
+        let eligibleGroups = groups.map { $0.filter { !reviewedFiles.contains($0.url) } }
         let safeLimit = max(1, limit)
         let quota = max(1, safeLimit / max(1, groups.count))
         var selected: [(url: URL, modified: Date)] = []
-        for group in groups {
+        for group in eligibleGroups {
             selected.append(contentsOf: group.prefix(quota))
         }
         if selected.count < safeLimit {
             let alreadySelected = Set(selected.map { $0.url.standardizedFileURL.path })
-            let remaining = groups.flatMap { $0 }
+            let remaining = eligibleGroups.flatMap { $0 }
                 .filter { !alreadySelected.contains($0.url.standardizedFileURL.path) }
                 .sorted { $0.modified > $1.modified }
             selected.append(contentsOf: remaining.prefix(safeLimit - selected.count))
         }
         let filesToQueue = Array(selected.prefix(safeLimit))
         guard !filesToQueue.isEmpty else {
+            relationshipScanTask?.cancel()
             existingScanStatus = "没有发现需要分析的现有文件"
             return
         }
@@ -375,9 +357,11 @@ final class AppModel: ObservableObject {
         }
     }
 
-    func chooseAndAuditFolder() {
-        guard let folder = chooseFolder(prompt: "选择要检查主题一致性的文件夹") else { return }
+    @discardableResult
+    func chooseAndAuditFolder() -> Bool {
+        guard let folder = chooseFolder(prompt: "选择要检查主题一致性的文件夹") else { return false }
         Task { await auditFolder(folder) }
+        return true
     }
 
     func rebuildFolderKnowledge() {
@@ -399,6 +383,36 @@ final class AppModel: ObservableObject {
                     : nil
             }
             let approvedFileName = suggestion.normalizedFileName(rawFileName ?? suggestion.proposedFileName)
+            let saved: Bool
+            if suggestion.action(for: suggestion.finalDestinationFolder, name: approvedFileName) == .keep {
+                if let plannedDirectoryPath {
+                    suggestions = SuggestionDependencyResolver.retargetDependents(
+                        in: suggestions, from: plannedDirectoryPath, to: suggestion.source,
+                        reasonSuffix: "；已保留原文件夹，目标已同步为当前位置"
+                    )
+                }
+                saved = reviewedFiles.record(suggestion.source)
+            } else {
+                let record = try FileMover.move(
+                    suggestion.source, to: suggestion.finalDestinationFolder, preferredFileName: approvedFileName
+                )
+                let actual = URL(fileURLWithPath: record.destinationPath)
+                saved = reviewedFiles.record(actual)
+                moveHistory.insert(record, at: 0)
+                if let plannedDirectoryPath {
+                    reviewedFiles.relocateChildren(from: suggestion.source, to: actual)
+                    suggestions = SuggestionDependencyResolver.retargetDependents(
+                        in: suggestions, from: plannedDirectoryPath, to: actual,
+                        reasonSuffix: "；候选文件夹已迁移，目标已同步为实际落地路径"
+                    )
+                }
+                persistHistory()
+            }
+            if let originalQueuedSuggestion,
+               originalQueuedSuggestion.finalDestinationFolder.standardizedFileURL.path != suggestion.finalDestinationFolder.standardizedFileURL.path {
+                learningStore.recordRejection(source: suggestion.source, summary: suggestion.summary,
+                                              destination: originalQueuedSuggestion.finalDestinationFolder)
+            }
             learningStore.record(
                 source: suggestion.source,
                 summary: suggestion.summary,
@@ -407,36 +421,8 @@ final class AppModel: ObservableObject {
                 approvedFileName: approvedFileName
             )
             learningSummary = learningStore.summary
-            if suggestion.action(for: suggestion.finalDestinationFolder, name: approvedFileName) == .keep {
-                if let plannedDirectoryPath {
-                    suggestions = SuggestionDependencyResolver.retargetDependents(
-                        in: suggestions, from: plannedDirectoryPath, to: suggestion.source,
-                        reasonSuffix: "；已保留原文件夹，目标已同步为当前位置"
-                    )
-                }
-                removeSuggestion(suggestion)
-                state = suggestions.isEmpty ? .waiting : .ready
-                Task { await updateKnowledgeProfile(for: suggestion.finalDestinationFolder) }
-                return
-            }
-            let record = try FileMover.move(
-                suggestion.source,
-                to: suggestion.finalDestinationFolder,
-                preferredFileName: approvedFileName
-            )
-            ignoredPaths.insert(record.destinationPath)
-            moveHistory.insert(record, at: 0)
-            if let plannedDirectoryPath {
-                suggestions = SuggestionDependencyResolver.retargetDependents(
-                    in: suggestions,
-                    from: plannedDirectoryPath,
-                    to: URL(fileURLWithPath: record.destinationPath, isDirectory: true),
-                    reasonSuffix: "；候选文件夹已迁移，目标已同步为实际落地路径"
-                )
-            }
             removeSuggestion(suggestion)
-            persistHistory()
-            state = suggestions.isEmpty ? .waiting : .ready
+            finishReview(saved: saved)
             Task { await updateKnowledgeProfile(for: suggestion.finalDestinationFolder) }
         } catch {
             state = .error(error.localizedDescription)
@@ -461,9 +447,6 @@ final class AppModel: ObservableObject {
             confirm(suggestion, fileName: fileName)
             return
         }
-        learningStore.recordRejection(
-            source: suggestion.source, summary: suggestion.summary, destination: suggestion.finalDestinationFolder
-        )
         let updated = FileSuggestion(
             id: suggestion.id,
             source: suggestion.source,
@@ -507,7 +490,7 @@ final class AppModel: ObservableObject {
             destination: suggestion.finalDestinationFolder
         )
         learningSummary = learningStore.summary
-        ignoredPaths.insert(suggestion.source.path)
+        let saved = reviewedFiles.record(suggestion.source)
         if (try? suggestion.source.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true {
             suggestions = SuggestionDependencyResolver.retargetDependents(
                 in: suggestions,
@@ -517,13 +500,25 @@ final class AppModel: ObservableObject {
             )
         }
         removeSuggestion(suggestion)
-        state = suggestions.isEmpty ? .waiting : .ready
+        finishReview(saved: saved)
+    }
+
+    private func finishReview(saved: Bool) {
+        state = saved ? (suggestions.isEmpty ? .waiting : .ready)
+                      : .error("已处理该项目，但无法保存审核记录，下次扫描时可能再次出现。")
     }
 
     func undoLastMove() {
         guard let record = moveHistory.first else { return }
         do {
             try FileMover.undo(record)
+            let restored = URL(fileURLWithPath: record.sourcePath)
+            let previous = URL(fileURLWithPath: record.destinationPath)
+            if (try? restored.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true {
+                reviewedFiles.relocateChildren(from: previous, to: restored)
+            }
+            reviewedFiles.forget(restored)
+            reviewedFiles.forget(previous)
             moveHistory.removeFirst()
             persistHistory()
         } catch {
@@ -577,7 +572,7 @@ final class AppModel: ObservableObject {
 
     private func enqueueFile(_ url: URL, allowExisting: Bool = false) {
         let path = url.standardizedFileURL.path
-        guard !pendingURLs.contains(where: { $0.url.standardizedFileURL.path == path }) else { return }
+        guard !reviewedFiles.contains(url), !pendingURLs.contains(where: { $0.url.standardizedFileURL.path == path }) else { return }
         if let suggestion = suggestions.first(where: { $0.source.standardizedFileURL.path == path }) {
             // A stable write can replace the file while its suggestion is still in review.
             // Folder relocation proposals and other rows without an extracted file are independent.
@@ -604,7 +599,7 @@ final class AppModel: ObservableObject {
         guard !url.standardizedFileURL.path.hasPrefix(personalLibraryPrefix),
               !FolderMonitor.shouldIgnore(path: url.path),
               FileManager.default.fileExists(atPath: url.path),
-              !ignoredPaths.contains(url.path),
+              !reviewedFiles.contains(url),
               !suggestions.contains(where: { $0.source.path == url.path })
         else { return }
 
@@ -868,7 +863,7 @@ final class AppModel: ObservableObject {
             return
         }
         guard !suggestions.contains(where: { $0.source.standardizedFileURL.path == path }),
-              !ignoredPaths.contains(url.path) else { return }
+              !reviewedFiles.contains(url) else { return }
         learningSummary = learningStore.summary
         userProfileStore.observe(source: url, content: content)
         userProfileSummary = userProfileStore.snapshot.summary
@@ -895,8 +890,6 @@ final class AppModel: ObservableObject {
                 )
             }
         ))
-        NSApp.activate(ignoringOtherApps: true)
-        NotificationCenter.default.post(name: .showReviewWindow, object: nil)
     }
 
     private func publishConsensus(roots: [URL], includeSeries: Bool) {
@@ -1338,8 +1331,6 @@ final class AppModel: ObservableObject {
         folderAuditStatus = "审计完成：分析 \(files.count) 个文件，发现 \(added) 个可能放错位置的文件。"
         learningSummary = learningStore.summary
         state = suggestions.isEmpty ? .waiting : .ready
-        NSApp.activate(ignoringOtherApps: true)
-        NotificationCenter.default.post(name: .showReviewWindow, object: nil)
     }
 
     private func handleSavePanel(_ context: SavePanelContext?) async {
@@ -1498,6 +1489,7 @@ final class AppModel: ObservableObject {
         if let data = defaults.data(forKey: "moveHistory"),
            let decoded = try? JSONDecoder().decode([MoveRecord].self, from: data) {
             moveHistory = decoded
+            reviewedFiles.importLegacyMoves(decoded)
         }
         aiBackend = AIBackend(rawValue: defaults.string(forKey: "aiBackend") ?? "automatic") ?? .automatic
         ollamaModel = defaults.string(forKey: "ollamaModel") ?? "qwen3:4b"
@@ -1526,8 +1518,4 @@ final class AppModel: ObservableObject {
         defaults.set(deepSeekModel, forKey: "deepSeekModel")
         defaults.set(deepSeekSendDetailedContent, forKey: "deepSeekSendDetailedContent")
     }
-}
-
-extension Notification.Name {
-    static let showReviewWindow = Notification.Name("SavePilot.showReviewWindow")
 }

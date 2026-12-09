@@ -13,6 +13,7 @@ SavePilot 是一个本地优先的智能保存与文件归类工具：它监测�
 
 | 版本 | GitHub Release（全部平台） | Mac 原生应用（Apple 芯片） | Windows x64 安装程序 |
 |---|---|---|---|
+| **100x better · 后台扫描与审核记录** | [v1.2.0-preview.13](https://github.com/sambringsluck/SavePilot/releases/tag/v1.2.0-preview.13) | [下载 ZIP](https://github.com/sambringsluck/SavePilot/releases/download/v1.2.0-preview.13/SavePilot-macOS.zip) | [下载 EXE](https://github.com/sambringsluck/SavePilot/releases/download/v1.2.0-preview.13/SavePilot_1.2.13_x64-setup.exe) |
 | **100x better · 学科识别优化** | [v1.2.0-preview.12](https://github.com/sambringsluck/SavePilot/releases/tag/v1.2.0-preview.12) | [下载 ZIP](https://github.com/sambringsluck/SavePilot/releases/download/v1.2.0-preview.12/SavePilot-macOS.zip) | [下载 EXE](https://github.com/sambringsluck/SavePilot/releases/download/v1.2.0-preview.12/SavePilot_1.2.12_x64-setup.exe) |
 | **100x better · 首版** | [v1.2.0-preview.11](https://github.com/sambringsluck/SavePilot/releases/tag/v1.2.0-preview.11) | [下载 ZIP](https://github.com/sambringsluck/SavePilot/releases/download/v1.2.0-preview.11/SavePilot-macOS.zip) | [下载 EXE](https://github.com/sambringsluck/SavePilot/releases/download/v1.2.0-preview.11/SavePilot_1.2.11_x64-setup.exe) |
 | **优化前 · 回滚版** | [v1.2.0-preview.10](https://github.com/sambringsluck/SavePilot/releases/tag/v1.2.0-preview.10) | [下载 ZIP](https://github.com/sambringsluck/SavePilot/releases/download/v1.2.0-preview.10/SavePilot-macOS.zip) | [下载 EXE](https://github.com/sambringsluck/SavePilot/releases/download/v1.2.0-preview.10/SavePilot_1.2.10_x64-setup.exe) |
@@ -35,7 +36,7 @@ Mac 用户如果看到“Apple 无法验证”弹窗，可按[首次打开被拦
 
 课程资料的归档同时考虑文档用途、学科内容和已有课程目录。比如练习与答案都可能属于地理，而含有水文词汇的泵站验收记录应按工程用途处理。审核界面也区分保留原位、同目录改名和移动。
 
-下面直接比较优化前的发布标签 `preview.10` 和当前的 `preview.12`。准确率按首选目录判定，应该归档却留在原位也算错。耗时来自同一台 Apple M5 的配对测试，取各版本中位数。
+下面直接比较优化前的发布标签 `preview.10` 和 `preview.12`。准确率按首选目录判定，应该归档却留在原位也算错。耗时来自同一台 Apple M5 的配对测试，取各版本中位数。
 
 | 测量对象 | preview.10 | preview.12 |
 |---|---:|---:|
@@ -121,6 +122,14 @@ sh installers/install-linux.sh
 4. 它优先检索配置的归档根目录，以及桌面/下载中已有文件夹的名称、文件名与格式画像；通用根目录本身不会伪装成“高匹配目录”。学习文件会进一步识别物理、数学、经济学等可复用学科；证据不足时才回退到“学习”。没有可靠匹配时，只有文件名或正文提供充分证据，或者相似主题已在 3 个不同文件中重复出现，才会建议新建稳定的主题目录；不会使用单个文件标题创建一文件一目录，且仍需用户确认。
 5. 对 `hw3.pdf`、`Untitled.docx`、`scan001.pdf` 等低信息量名称，落盘后会结合正文给出可编辑的命名建议，并强制保留扩展名。例如 `hw3.pdf` 的正文是 AP Physics C 力学作业时，可建议 `AP物理C_力学_作业3.pdf`。用户接受或修改后的命名风格会作为本地个人训练数据。
 6. 左侧建议队列可任意点选，不必按顺序处理。推荐路径和文件名均可直接修改；不存在的目标目录只会在确认后创建。你也可以使用目录选择器、保留原位或确认建议；移动和重命名支持撤销且绝不覆盖同名文件。
+
+### 后台扫描与已处理文件
+
+可以先让 SavePilot 扫描，再集中处理。完成首次设置后，macOS 原生版启动时驻留菜单栏，并显示待审核数量。点击「打开审核窗口」可查看队列，也可以从 Dock 或 Finder 再次打开运行中的 SavePilot。新发现的文件在后台排队，关闭审核窗口后也可以继续扫描。
+
+从 `preview.13` 开始，确认保留原位、移动或改名成功后，桌面应用会在本机记住该文件的实际路径和版本。重新扫描或重启后，已经处理过的同一版本会被跳过。编辑后的文件、同名替换的新文件可以再次审核。原生版撤销移动后，恢复的文件也可以重新审核。
+
+升级时，原生版会从旧移动历史中导入仍能与现有文件核对上的记录。旧版对「保留原位」缺少可靠的版本记录，这些文件在升级后可能还会出现一次。再次确认后即可记住。
 
 ## 文件夹主题审计
 

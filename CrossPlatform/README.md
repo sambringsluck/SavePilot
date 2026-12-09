@@ -4,9 +4,11 @@ This directory contains both the installable Tauri desktop app and the Python cl
 
 ## Installable desktop app
 
-Open the **Assets** list for the version you want. Choose EXE or MSI for Windows x64, AppImage, DEB or RPM for Linux x86-64, or the DMG for the Tauri app on Apple silicon. The current installer is [100x better (preview.12)](https://github.com/sambringsluck/SavePilot/releases/tag/v1.2.0-preview.12). The first optimized release was [preview.11](https://github.com/sambringsluck/SavePilot/releases/tag/v1.2.0-preview.11). To reinstall the pre-optimization version, use [preview.10](https://github.com/sambringsluck/SavePilot/releases/tag/v1.2.0-preview.10).
+Open the **Assets** list for the version you want. Choose EXE or MSI for Windows x64, AppImage, DEB or RPM for Linux x86-64, or the DMG for the Tauri app on Apple silicon. The current installer is [100x better (preview.13)](https://github.com/sambringsluck/SavePilot/releases/tag/v1.2.0-preview.13). The first optimized release was [preview.11](https://github.com/sambringsluck/SavePilot/releases/tag/v1.2.0-preview.11). To reinstall the pre-optimization version, use [preview.10](https://github.com/sambringsluck/SavePilot/releases/tag/v1.2.0-preview.10).
 
-The app includes first-run folder selection, a review queue, editable destinations and filenames, system notifications, launch-at-login, a tray icon, local capability checks, and confirmation-only moves.
+The desktop app queues new suggestions in the background. Open the window from the tray when you want to review them together. A completed keep, move, or rename is recorded locally against the file's actual path and revision. Future scans skip that version, including after a restart. Changed or replaced files can enter review again. For an existing installation with launch-at-login enabled, open the updated desktop app once to upgrade its login registration. Subsequent login launches run in the background. Opening SavePilot yourself still opens its window.
+
+The app includes first-run folder selection, editable destinations and filenames, launch-at-login, a tray icon, local capability checks, and confirmation-only moves.
 
 To build it locally, install Node.js, current stable Rust, Python 3.10+, and the platform prerequisites listed by Tauri, then run:
 

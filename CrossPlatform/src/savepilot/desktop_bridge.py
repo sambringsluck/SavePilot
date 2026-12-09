@@ -7,10 +7,11 @@ import shutil
 import sys
 import urllib.error
 import urllib.request
+from contextlib import nullcontext
 from dataclasses import asdict
 from pathlib import Path
 
-from . import __version__
+from . import __version__, review_store
 from .core import (
     Suggestion,
     confirm_move,
@@ -48,10 +49,25 @@ def _suggestion_payload(path: Path, roots: list[Path], profiles=None) -> dict[st
 
 def command_analyze(args: argparse.Namespace) -> int:
     path = Path(args.file).expanduser().resolve()
-    if not path.is_file():
-        raise FileNotFoundError(path)
-    _write(_suggestion_payload(path, _roots(args.root)))
+    if args.review:
+        result = _review_payload(path, _roots(args.root)) if path.is_file() else None
+        _write(result)
+    else:
+        if not path.is_file():
+            raise FileNotFoundError(path)
+        _write(_suggestion_payload(path, _roots(args.root)))
     return 0
+
+
+def _review_payload(path: Path, roots, profiles=None, lookup=review_store.handled):
+    try:
+        pending = review_store.analyze_pending(path, lambda: _suggestion_payload(path, roots, profiles), lookup)
+    except FileNotFoundError:
+        return None
+    if pending is None:
+        return None
+    stamp, suggestion = pending
+    return {**suggestion, "revision": stamp}
 
 
 def command_scan(args: argparse.Namespace) -> int:
@@ -74,13 +90,25 @@ def command_scan(args: argparse.Namespace) -> int:
 
     candidates.sort(key=modified_at, reverse=True)
     payload = []
-    for path in candidates[: max(1, args.limit)]:
-        try:
-            suggestion = _suggestion_payload(path, roots, profiles)
-            if suggestion["actionable"]:
-                payload.append(suggestion)
-        except OSError:
-            continue
+    remaining = max(1, args.limit)
+    with review_store.receipt_reader() if args.review else nullcontext() as lookup:
+        for path in dict.fromkeys(candidates):
+            try:
+                suggestion = (_review_payload(path, roots, profiles, lookup) if args.review else
+                              _suggestion_payload(path, roots, profiles))
+                if suggestion is None:
+                    # An item kept in another app may still be visible in this window.
+                    stamp = review_store.revision(path)
+                    if lookup(path, stamp):
+                        payload.append({"source": str(path.resolve()), "revision": stamp, "actionable": False})
+                    continue
+                if args.review or suggestion["actionable"]:
+                    payload.append(suggestion)
+                remaining -= 1
+                if remaining == 0:
+                    break
+            except OSError:
+                continue
     _write(payload)
     return 0
 
@@ -95,8 +123,18 @@ def command_confirm(args: argparse.Namespace) -> int:
         confidence=1.0,
         creates_folder=not Path(args.destination).expanduser().exists(),
     )
-    target = confirm_move(suggestion, Path(args.destination), args.name)
-    _write({"destination": str(target)})
+    if args.revision:
+        target, stamp = review_store.decide(source, args.revision, lambda: confirm_move(suggestion))
+        _write({"destination": str(target), "revision": stamp})
+    else:
+        _write({"destination": str(confirm_move(suggestion))})
+    return 0
+
+
+def command_keep(args: argparse.Namespace) -> int:
+    source = Path(args.source).expanduser().resolve()
+    target, stamp = review_store.decide(source, args.revision)
+    _write({"destination": str(target), "revision": stamp})
     return 0
 
 
@@ -143,19 +181,27 @@ def build_parser() -> argparse.ArgumentParser:
     analyze = sub.add_parser("analyze")
     analyze.add_argument("--file", required=True)
     analyze.add_argument("--root", action="append", required=True)
+    analyze.add_argument("--review", action="store_true")
     analyze.set_defaults(func=command_analyze)
 
     scan = sub.add_parser("scan")
     scan.add_argument("--watch", action="append", required=True)
     scan.add_argument("--root", action="append", required=True)
     scan.add_argument("--limit", type=int, default=100)
+    scan.add_argument("--review", action="store_true")
     scan.set_defaults(func=command_scan)
 
     confirm = sub.add_parser("confirm")
     confirm.add_argument("--source", required=True)
     confirm.add_argument("--destination", required=True)
     confirm.add_argument("--name", required=True)
+    confirm.add_argument("--revision")
     confirm.set_defaults(func=command_confirm)
+
+    keep = sub.add_parser("keep")
+    keep.add_argument("--source", required=True)
+    keep.add_argument("--revision", required=True)
+    keep.set_defaults(func=command_keep)
 
     doctor = sub.add_parser("doctor")
     doctor.set_defaults(func=command_doctor)

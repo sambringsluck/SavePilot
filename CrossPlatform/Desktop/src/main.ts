@@ -2,14 +2,15 @@ import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import { watch, type UnwatchFn } from "@tauri-apps/plugin-fs";
 import { isEnabled, enable, disable } from "@tauri-apps/plugin-autostart";
-import { isPermissionGranted, requestPermission, sendNotification } from "@tauri-apps/plugin-notification";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { load } from "@tauri-apps/plugin-store";
+import { ReviewQueue } from "./reviewQueue";
 import { reviewAction, reviewBadge } from "./review";
 import "./styles.css";
 
 type Suggestion = {
   source: string;
+  revision: string;
   destination: string;
   proposed_file_name: string;
   reason: string;
@@ -59,7 +60,8 @@ const store = inTauri ? await load("settings.json", { autoSave: 150 }) : {
   async save(): Promise<void> {},
 };
 let settings = { ...defaultSettings, ...await store.get<Settings>("settings") };
-let suggestions: Suggestion[] = [];
+const queue = new ReviewQueue<Suggestion>();
+let deciding = false;
 let selectedSource = "";
 let unwatchers: UnwatchFn[] = [];
 let doctor: Doctor | null = null;
@@ -69,7 +71,7 @@ let scanning = false;
 let folderPathSuggestions: string[] = [];
 let pathSearchTimer: number | undefined;
 let pathSearchSequence = 0;
-const pendingPaths = new Map<string, number>();
+const pendingPaths = new Map<string, {ticket: number; timer: number}>();
 
 const app = document.querySelector<HTMLDivElement>("#app")!;
 
@@ -122,28 +124,31 @@ async function completeWelcome(): Promise<void> {
   await scanExisting();
 }
 
-async function analyzePath(path: string): Promise<void> {
-  if (!settings.roots.length || suggestions.some(item => item.source === path)) return;
+async function analyzePath(path: string, ticket: number): Promise<void> {
   try {
-    const suggestion = await invoke<Suggestion>("analyze_file", { path, roots: settings.roots });
-    if (!suggestion.actionable) return;
-    suggestions = [suggestion, ...suggestions.filter(item => item.source !== path)];
-    selectedSource ||= suggestion.source;
-    render();
-    let allowed = await isPermissionGranted();
-    if (!allowed) allowed = (await requestPermission()) === "granted";
-    if (allowed) sendNotification({ title: "SavePilot 有一条新建议", body: `${basename(path)} → ${reviewAction(suggestion) === "rename" ? suggestion.proposed_file_name : basename(suggestion.destination)}` });
+    if (!settings.roots.length) return;
+    const suggestion = await invoke<Suggestion | null>("analyze_file", { path, roots: settings.roots });
+    queue.publish(path, suggestion, ticket);
+    refreshQueueView();
   } catch {
-    // Temporary files and incomplete downloads are expected to disappear while being observed.
+    // A watcher event can outlive a disconnected directory or a download.
+  } finally {
+    queue.end(ticket);
   }
 }
 
 function scheduleAnalyze(path: string): void {
-  window.clearTimeout(pendingPaths.get(path));
-  pendingPaths.set(path, window.setTimeout(() => {
+  const prior = pendingPaths.get(path);
+  const ticket = queue.begin(path);
+  if (prior) {
+    window.clearTimeout(prior.timer);
+    queue.end(prior.ticket);
+  }
+  const timer = window.setTimeout(() => {
     pendingPaths.delete(path);
-    void analyzePath(path);
-  }, 1200));
+    void analyzePath(path, ticket);
+  }, 1200);
+  pendingPaths.set(path, { ticket, timer });
 }
 
 async function startWatchers(): Promise<void> {
@@ -152,6 +157,7 @@ async function startWatchers(): Promise<void> {
   for (const folder of settings.watched) {
     try {
       const stop = await watch(folder, event => {
+        if (typeof event.type === "object" && "access" in event.type) return;
         for (const path of event.paths) scheduleAnalyze(path);
       }, { recursive: false, delayMs: 700 });
       unwatchers.push(stop);
@@ -163,18 +169,18 @@ async function startWatchers(): Promise<void> {
 
 async function scanExisting(): Promise<void> {
   if (scanning || !settings.watched.length || !settings.roots.length) return;
+  const ticket = queue.begin();
   scanning = true;
-  render();
+  refreshQueueView();
   try {
-    suggestions = await invoke<Suggestion[]>("scan_existing", {
-      watched: settings.watched,
-      roots: settings.roots,
-      limit: 120,
+    const results = await invoke<Suggestion[]>("scan_existing", {
+      watched: settings.watched, roots: settings.roots, limit: 120,
     });
-    selectedSource = suggestions[0]?.source ?? "";
+    queue.scan(results, ticket);
   } finally {
+    queue.end(ticket);
     scanning = false;
-    render();
+    refreshQueueView();
   }
 }
 
@@ -191,27 +197,33 @@ async function rebuildIndex(): Promise<void> {
   }
 }
 
-async function confirmSelected(): Promise<void> {
-  const suggestion = suggestions.find(item => item.source === selectedSource);
-  if (!suggestion) return;
+async function decideSelected(keep: boolean): Promise<void> {
+  const suggestion = queue.items.find(item => item.source === selectedSource);
+  if (!suggestion || deciding) return;
   const destination = (document.querySelector<HTMLInputElement>("#destination")?.value ?? "").trim();
   const name = (document.querySelector<HTMLInputElement>("#filename")?.value ?? "").trim();
-  if (!destination || !name) return;
-  const result = await invoke<{ destination: string }>("confirm_suggestion", {
-    source: suggestion.source,
-    destination,
-    name,
-  });
-  suggestions = suggestions.filter(item => item.source !== suggestion.source);
-  selectedSource = suggestions[0]?.source ?? "";
-  render();
-  alert(`已存放到：\n${result.destination}`);
-}
-
-function dismissSelected(): void {
-  suggestions = suggestions.filter(item => item.source !== selectedSource);
-  selectedSource = suggestions[0]?.source ?? "";
-  render();
+  if (!keep && (!destination || !name)) return;
+  const ticket = queue.begin(suggestion.source);
+  deciding = true;
+  try {
+    const base = { source: suggestion.source, revision: suggestion.revision };
+    const result = await invoke<{ destination: string; revision: string | null }>(
+      keep ? "keep_suggestion" : "confirm_suggestion", keep ? base : { ...base, destination, name });
+    queue.handled(suggestion.source, suggestion.revision);
+    if (result.revision) queue.handled(result.destination, result.revision);
+    // If a concurrent edit arrived around the decision, let that new version through.
+    scheduleAnalyze(suggestion.source);
+    if (result.destination !== suggestion.source && settings.watched.includes(dirname(result.destination))) {
+      scheduleAnalyze(result.destination);
+    }
+  } catch (error) {
+    alert(String(error));
+    scheduleAnalyze(suggestion.source);
+  } finally {
+    deciding = false;
+    queue.end(ticket);
+    refreshQueueView();
+  }
 }
 
 async function refreshDoctor(): Promise<void> {
@@ -220,7 +232,12 @@ async function refreshDoctor(): Promise<void> {
   } catch {
     doctor = null;
   }
-  render();
+  const status = document.querySelectorAll(".enhancement span");
+  if (status.length === 2) {
+    status[0].textContent = doctor?.ollama.available
+      ? `Ollama 已连接${doctor.ollama.models.length ? ` · ${doctor.ollama.models.length} 个模型` : ""}` : "Ollama 未连接（可选）";
+    status[1].textContent = `PDF ${doctor?.pdf ? "可用" : "基础模式"} · OCR ${doctor?.ocr ? "可用" : "未安装"}`;
+  }
 }
 
 async function checkForUpdate(manual = false): Promise<void> {
@@ -234,7 +251,17 @@ async function checkForUpdate(manual = false): Promise<void> {
     if (manual) alert("暂时无法检查更新，请稍后重试");
   } finally {
     checkingUpdate = false;
-    render();
+    const badge = document.querySelector<HTMLButtonElement>("#show-update");
+    if (badge) {
+      badge.hidden = !availableUpdate;
+      badge.title = availableUpdate ? `下载 ${availableUpdate.version}` : "";
+    }
+    const dialog = document.querySelector<HTMLDialogElement>("#update-dialog");
+    if (dialog && availableUpdate) {
+      dialog.querySelector("h2")!.textContent = `发现新版本 ${availableUpdate.version}`;
+      dialog.querySelector(".update-title")!.textContent = availableUpdate.title;
+      dialog.querySelector(".update-notes")!.textContent = availableUpdate.notes || "包含最新的功能改进和问题修复。";
+    }
     if (manual && succeeded) {
       if (availableUpdate) (document.querySelector("#update-dialog") as HTMLDialogElement)?.showModal();
       else alert("当前已经是最新版本");
@@ -275,7 +302,7 @@ function welcomeView(): string {
 
 function detailView(suggestion?: Suggestion): string {
   if (!suggestion) return `<section class="empty"><div class="empty-icon">✓</div><h2>暂时没有待处理建议</h2><p>SavePilot 会继续在后台关注你选择的文件夹。</p><button class="secondary" id="scan-empty">扫描现有文件</button></section>`;
-  return `<section class="detail">
+  return `<section class="detail" data-source-path="${escapeHtml(suggestion.source)}" data-revision="${escapeHtml(suggestion.revision)}">
     <header class="file-header"><div><p class="eyebrow">正在审核</p><h2 title="${escapeHtml(suggestion.source)}">${escapeHtml(basename(suggestion.source))}</h2><p title="${escapeHtml(dirname(suggestion.source))}">${escapeHtml(dirname(suggestion.source))}</p></div><span id="review-badge" class="confidence">${reviewBadge(suggestion)}</span></header>
     <div class="card destination-card"><label for="destination">推荐存放位置</label><div class="path-autocomplete"><input id="destination" value="${escapeHtml(suggestion.destination)}" spellcheck="false" autocomplete="off"><div class="path-suggestions" id="path-suggestions"></div></div><p>${suggestion.creates_folder ? "＋ 将新建文件夹　" : ""}${escapeHtml(suggestion.reason)}</p></div>
     <div class="card"><label for="filename">文件名</label><input id="filename" value="${escapeHtml(suggestion.proposed_file_name)}" spellcheck="false"><p>${suggestion.changes_name ? `建议从“${escapeHtml(basename(suggestion.source))}”重命名` : "文件名清晰，无需额外判断"}</p></div>
@@ -285,7 +312,7 @@ function detailView(suggestion?: Suggestion): string {
 }
 
 function updateReviewBadge(destination: string): void {
-  const selected = suggestions.find(item => item.source === selectedSource);
+  const selected = queue.items.find(item => item.source === selectedSource);
   const badge = document.querySelector<HTMLElement>("#review-badge");
   if (selected && badge) badge.hidden = destination.trim() !== selected.destination;
 }
@@ -343,16 +370,37 @@ function bindPathAutocomplete(): void {
   }, 120));
 }
 
+function queueMarkup(): string {
+  return queue.items.map(item => `<button class="queue-item ${item.source === selectedSource ? "selected" : ""}" data-source="${escapeHtml(item.source)}"><strong>${escapeHtml(basename(item.source))}</strong><span>→ ${escapeHtml(reviewAction(item) === "rename" ? item.proposed_file_name : basename(item.destination))}</span></button>`).join("");
+}
+
+function refreshQueueView(): void {
+  const sidebar = app.querySelector(".queue");
+  if (!sidebar) return;
+  const selected = queue.items.find(item => item.source === selectedSource) ?? queue.items[0];
+  selectedSource = selected?.source ?? "";
+  sidebar.innerHTML = queueMarkup();
+  const count = app.querySelector(".nav.active b");
+  if (count) count.textContent = String(queue.items.length);
+  const scan = app.querySelector("#scan");
+  if (scan) scan.textContent = `↻　${scanning ? "扫描中…" : "扫描现有文件"}`;
+  const detail = app.querySelector<HTMLElement>(".detail, .empty");
+  if (detail && (detail.dataset.sourcePath !== selected?.source || detail.dataset.revision !== selected?.revision)) {
+    detail.outerHTML = detailView(selected);
+    bindDetail();
+  }
+}
+
 function appView(): string {
-  const selected = suggestions.find(item => item.source === selectedSource) ?? suggestions[0];
+  const selected = queue.items.find(item => item.source === selectedSource) ?? queue.items[0];
   if (selected && selectedSource !== selected.source) selectedSource = selected.source;
   return `<div class="shell">
     <aside><div class="sidebar-brand"><div class="brand-mark small"><span></span></div><strong>SavePilot</strong></div>
-      <button class="nav active"><span>⌁</span>审核队列 <b>${suggestions.length}</b></button>
-      <div class="queue">${suggestions.map(item => `<button class="queue-item ${item.source === selectedSource ? "selected" : ""}" data-source="${escapeHtml(item.source)}"><strong>${escapeHtml(basename(item.source))}</strong><span>→ ${escapeHtml(reviewAction(item) === "rename" ? item.proposed_file_name : basename(item.destination))}</span></button>`).join("")}</div>
+      <button class="nav active"><span>⌁</span>审核队列 <b>${queue.items.length}</b></button>
+      <div class="queue">${queueMarkup()}</div>
       <div class="sidebar-bottom"><button class="nav" id="scan">↻　${scanning ? "扫描中…" : "扫描现有文件"}</button><button class="nav" id="settings">⚙　设置</button></div>
     </aside>
-    <main class="workspace"><div class="topbar"><span class="status-dot"></span><span>后台监听中</span>${availableUpdate ? `<button class="update-badge" id="show-update" title="下载 ${escapeHtml(availableUpdate.version)}"><i></i>新版本</button>` : ""}<button class="icon-button" id="refresh-doctor" title="检查增强功能">✦</button></div>${detailView(selected)}</main>
+    <main class="workspace"><div class="topbar"><span class="status-dot"></span><span>后台监听中</span><button class="update-badge" id="show-update" ${availableUpdate ? `title="下载 ${escapeHtml(availableUpdate.version)}"` : "hidden"}><i></i>新版本</button><button class="icon-button" id="refresh-doctor" title="检查增强功能">✦</button></div>${detailView(selected)}</main>
     <dialog id="settings-dialog"><form method="dialog"><header><h2>设置</h2><button value="close" aria-label="关闭">×</button></header>
       <label>监听文件夹</label><div class="settings-list">${settings.watched.map(path => `<span>${escapeHtml(path)}<button type="button" data-remove-watch="${escapeHtml(path)}">移除</button></span>`).join("")}</div><button type="button" class="secondary" id="settings-add-watch">添加…</button>
       <label>归档根目录</label><div class="settings-list">${settings.roots.map(path => `<span>${escapeHtml(path)}<button type="button" data-remove-root="${escapeHtml(path)}">移除</button></span>`).join("")}</div><button type="button" class="secondary" id="settings-add-root">添加…</button>
@@ -380,18 +428,25 @@ function bindCommon(): void {
   }));
 }
 
+function bindDetail(): void {
+  document.querySelector("#scan-empty")?.addEventListener("click", () => void scanExisting());
+  document.querySelector("#confirm")?.addEventListener("click", () => void decideSelected(false));
+  document.querySelector("#dismiss")?.addEventListener("click", () => void decideSelected(true));
+  bindPathAutocomplete();
+}
+
 function render(): void {
   app.innerHTML = settings.completedWelcome ? appView() : welcomeView();
   bindCommon();
   document.querySelector("#add-watch")?.addEventListener("click", () => void chooseFolder("watch"));
   document.querySelector("#add-root")?.addEventListener("click", () => void chooseFolder("root"));
   document.querySelector("#start")?.addEventListener("click", () => void completeWelcome());
-  document.querySelectorAll<HTMLElement>("[data-source]").forEach(button => button.addEventListener("click", () => { selectedSource = button.dataset.source ?? ""; render(); }));
+  document.querySelector(".queue")?.addEventListener("click", event => {
+    const button = (event.target as Element).closest<HTMLElement>("[data-source]");
+    if (button) { selectedSource = button.dataset.source ?? ""; refreshQueueView(); }
+  });
   document.querySelector("#scan")?.addEventListener("click", () => void scanExisting());
-  document.querySelector("#scan-empty")?.addEventListener("click", () => void scanExisting());
-  document.querySelector("#confirm")?.addEventListener("click", () => void confirmSelected());
-  bindPathAutocomplete();
-  document.querySelector("#dismiss")?.addEventListener("click", dismissSelected);
+  bindDetail();
   document.querySelector("#refresh-doctor")?.addEventListener("click", () => void refreshDoctor());
   document.querySelector("#show-update")?.addEventListener("click", () => (document.querySelector("#update-dialog") as HTMLDialogElement)?.showModal());
   document.querySelector("#check-update")?.addEventListener("click", () => void checkForUpdate(true));
@@ -409,11 +464,30 @@ function render(): void {
   document.querySelector<HTMLInputElement>("#autostart")?.addEventListener("change", event => void toggleAutostart((event.target as HTMLInputElement).checked));
 }
 
-if (inTauri) settings.launchAtLogin = await isEnabled().catch(() => settings.launchAtLogin);
 render();
+if (inTauri) {
+  if (!settings.completedWelcome) await invoke("show_first_setup");
+  const enabled = await isEnabled().catch(() => undefined);
+  if (enabled !== undefined) {
+    settings.launchAtLogin = enabled;
+    const toggle = document.querySelector<HTMLInputElement>("#autostart");
+    if (toggle) toggle.checked = enabled;
+    // Rewrite existing opted-in registrations once so they also carry --background.
+    if (enabled && !await store.get<boolean>("backgroundLoginRegistered")) {
+      try {
+        await enable();
+        await store.set("backgroundLoginRegistered", true);
+        await store.save();
+      } catch {
+        // Keep the existing registration and retry its upgrade on the next launch.
+      }
+    }
+  }
+}
 if (settings.completedWelcome) {
   await startWatchers();
   void warmFolderPathIndex();
+  if (inTauri) void scanExisting().catch(() => {});
   void refreshDoctor();
 }
 if (inTauri) void checkForUpdate();
