@@ -129,24 +129,58 @@ class ReviewDecisionTests(unittest.TestCase):
                                         "--expected-action", action])
         return code, json.loads(stderr.getvalue() if code else stdout.getvalue())
 
+    def folder_link(self, target):
+        alias = self.root / "alias"
+        try:
+            alias.symlink_to(target, target_is_directory=True)
+        except OSError as error:
+            self.skipTest(f"symlink unavailable: {error}")
+        return alias
+
     def test_real_path_cannot_turn_confirmed_keep_or_rename_into_move(self):
+        alias = self.folder_link(self.archive)
+        destination = alias / "new"
+        for action, name in (("keep", self.source.name), ("rename", "renamed.txt")):
+            with self.subTest(action=action):
+                code, payload = self.guarded(self.source, destination, name, action)
+                self.assertEqual(code, 1)
+                self.assertIn(str(self.archive / "new" / name), payload["error"])
+                self.assertTrue(self.source.is_file())
+                self.assertFalse((self.archive / "new").exists())
+                self.assertFalse(self.state.exists())
+
+    def test_parent_after_directory_link_uses_the_host_filesystem(self):
         other = self.root / "other"
         nested = other / "nested"
         nested.mkdir(parents=True)
-        alias = self.root / "alias"
-        try:
-            alias.symlink_to(nested, target_is_directory=True)
-        except OSError as error:
-            self.skipTest(f"symlink unavailable: {error}")
+        offsite = other / self.inbox.name
+        offsite.mkdir()
+        alias = self.folder_link(nested)
         ambiguous = alias / ".." / self.inbox.name
-        for action, name in (("keep", self.source.name), ("rename", "renamed.txt")):
+        # Probe how the OS opens this exact path independently of plan_move.
+        # Windows can collapse ".." before traversing the directory link.
+        for folder in (self.inbox, offsite):
+            (folder / "location.txt").write_text(str(folder), encoding="utf-8")
+        actual_folder = Path((ambiguous / "location.txt").read_text(encoding="utf-8"))
+        self.assertIn(actual_folder, (self.inbox, offsite))
+        for action in ("keep", "rename"):
             with self.subTest(action=action):
-                code, payload = self.guarded(self.source, ambiguous, name, action)
-                self.assertEqual(code, 1)
-                self.assertIn(str(other / self.inbox.name / name), payload["error"])
-                self.assertTrue(self.source.is_file())
-                self.assertFalse((other / self.inbox.name).exists())
-                self.assertFalse(self.state.exists())
+                source = self.inbox / f"{action}.txt"
+                source.write_bytes(b"synthetic worksheet")
+                name = source.name if action == "keep" else "renamed.txt"
+                code, payload = self.guarded(source, ambiguous, name, action)
+                if actual_folder == self.inbox:
+                    self.assertEqual(code, 0)
+                    target = self.inbox / name
+                    self.assertEqual(Path(payload["destination"]), target)
+                    self.assertEqual(target.read_bytes(), b"synthetic worksheet")
+                    self.assertTrue(review_store.handled(target, payload["revision"]))
+                else:
+                    self.assertEqual(code, 1)
+                    self.assertIn(str(offsite / name), payload["error"])
+                    self.assertEqual(source.read_bytes(), b"synthetic worksheet")
+                    self.assertFalse(self.state.exists())
+                self.assertFalse((offsite / name).exists())
 
     def test_guard_preserves_collision_suffix_and_records_actual_destination(self):
         for index, action in enumerate(("move", "move-and-rename", "rename")):
