@@ -1,14 +1,10 @@
 name: Publish tested preview
 
 on:
+  push:
+    branches: [main]
+    paths: ["Docs/releases/v*-preview.*.md"]
   workflow_dispatch:
-    inputs:
-      title:
-        description: Release title
-        required: true
-      notes:
-        description: Release notes (Markdown)
-        required: true
 
 permissions:
   actions: read
@@ -20,11 +16,10 @@ jobs:
   publish:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      RELEASE_TITLE: ${{ inputs.title }}
-      RELEASE_NOTES: ${{ inputs.notes }}
     steps:
       - uses: actions/checkout@v4
       - name: Collect successful builds for this main commit
@@ -32,12 +27,16 @@ jobs:
         run: |
           set -euo pipefail
           for workflow in cross-platform.yml macos-app.yml desktop-app.yml; do
-            run_id=$(gh run list --workflow "$workflow" --branch main --event push --commit "$GITHUB_SHA" \
-              --json databaseId,conclusion --jq '[.[] | select(.conclusion == "success")][0].databaseId // empty')
-            if [[ -z "$run_id" ]]; then
-              echo "::error::Waiting for a successful $workflow build of $GITHUB_SHA. Retry once CI passes."
-              exit 1
-            fi
+            while true; do
+              run=$(gh run list --workflow "$workflow" --branch main --event push --commit "$GITHUB_SHA" \
+                --json databaseId,status,conclusion --jq '.[0] | [.databaseId, .status, .conclusion] | @tsv')
+              read -r run_id status conclusion <<< "$run"
+              if [[ "$status" == completed ]]; then
+                [[ "$conclusion" == success ]] || { echo "::error::$workflow concluded with $conclusion"; exit 1; }
+                break
+              fi
+              sleep 20
+            done
             if [[ "$workflow" != cross-platform.yml ]]; then
               gh run download "$run_id" --dir "artifacts/$workflow"
             fi
@@ -53,6 +52,10 @@ jobs:
             echo "::error::The tag $tag already exists. Existing releases are preserved."
             exit 1
           fi
+          notes="Docs/releases/$tag.md"
+          title=$(sed -n '1s/^# //p' "$notes")
+          [[ -n "$title" ]]
+          tail -n +2 "$notes" > release-notes.md
           mkdir packages
           for suffix in zip zip.sha256 dmg exe msi AppImage deb rpm; do
             mapfile -d '' found < <(find artifacts -type f -name "*.$suffix" -print0)
@@ -61,6 +64,5 @@ jobs:
           done
           (cd packages && sha256sum --check SavePilot-macOS.zip.sha256)
           (cd packages && sha256sum -- *.zip *.dmg *.exe *.msi *.AppImage *.deb *.rpm > SHA256SUMS.txt)
-          printf '%s\n' "$RELEASE_NOTES" > release-notes.md
           gh release create "$tag" packages/* --target "$GITHUB_SHA" --prerelease \
-            --title "$RELEASE_TITLE" --notes-file release-notes.md
+            --title "$title" --notes-file release-notes.md
