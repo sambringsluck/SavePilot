@@ -49,9 +49,9 @@ jobs:
         run: |
           python -m pip install ".[full]" pyinstaller
           python Desktop/scripts/build_sidecar.py
-      - name: Check PDF support in packaged engine
+      - name: Check packaged engine PDF support and review actions
         working-directory: CrossPlatform
-        run: python -c "import json, pathlib, subprocess; engine, = pathlib.Path('Desktop/src-tauri/binaries').glob('savepilot-engine-*'); assert json.loads(subprocess.check_output([str(engine), 'doctor']))['pdf']"
+        run: python Desktop/scripts/check_sidecar.py
       - name: Test review actions
         run: node --experimental-strip-types --test CrossPlatform/tests/test_review.mjs
       - name: Install desktop dependencies

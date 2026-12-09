@@ -19,6 +19,7 @@ from .core import (
     discover_profiles,
     extract,
     profiles_for_roots,
+    plan_move,
     recommend_from_content,
     save_profiles,
 )
@@ -29,7 +30,7 @@ def _roots(values: list[str]) -> list[Path]:
 
 
 def _write(payload: object) -> None:
-    print(json.dumps(payload, ensure_ascii=False))
+    print(json.dumps(payload, ensure_ascii=True))
 
 
 def _suggestion_payload(path: Path, roots: list[Path], profiles=None) -> dict[str, object]:
@@ -124,10 +125,15 @@ def command_confirm(args: argparse.Namespace) -> int:
         creates_folder=not Path(args.destination).expanduser().exists(),
     )
     if args.revision:
-        target, stamp = review_store.decide(source, args.revision, lambda: confirm_move(suggestion))
+        if args.expected_action:
+            # Reject an incompatible action before creating the receipt database.
+            # confirm_move checks again while holding the review writer lock.
+            plan_move(suggestion, expected_action=args.expected_action)
+        target, stamp = review_store.decide(
+            source, args.revision, lambda: confirm_move(suggestion, expected_action=args.expected_action))
         _write({"destination": str(target), "revision": stamp})
     else:
-        _write({"destination": str(confirm_move(suggestion))})
+        _write({"destination": str(confirm_move(suggestion, expected_action=args.expected_action))})
     return 0
 
 
@@ -196,6 +202,7 @@ def build_parser() -> argparse.ArgumentParser:
     confirm.add_argument("--destination", required=True)
     confirm.add_argument("--name", required=True)
     confirm.add_argument("--revision")
+    confirm.add_argument("--expected-action", choices=("keep", "rename", "move", "move-and-rename", "organize"))
     confirm.set_defaults(func=command_confirm)
 
     keep = sub.add_parser("keep")
@@ -217,7 +224,7 @@ def main(argv: list[str] | None = None) -> int:
         args = build_parser().parse_args(argv)
         return int(args.func(args))
     except Exception as error:
-        print(json.dumps({"error": str(error)}, ensure_ascii=False), file=sys.stderr)
+        print(json.dumps({"error": str(error)}, ensure_ascii=True), file=sys.stderr)
         return 1
 
 

@@ -5,7 +5,8 @@ import { isEnabled, enable, disable } from "@tauri-apps/plugin-autostart";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { load } from "@tauri-apps/plugin-store";
 import { ReviewQueue } from "./reviewQueue";
-import { reviewAction, reviewBadge } from "./review";
+import { editedAction, effectiveFileName, parentFolder, reviewAction, reviewBadge } from "./review";
+import appIcon from "../src-tauri/icons/128x128.png";
 import "./styles.css";
 
 type Suggestion = {
@@ -85,12 +86,6 @@ function basename(path: string): string {
   return path.split(/[\\/]/).filter(Boolean).at(-1) ?? path;
 }
 
-function dirname(path: string): string {
-  const pieces = path.split(/[\\/]/);
-  pieces.pop();
-  return pieces.join(path.includes("\\") ? "\\" : "/") || path;
-}
-
 async function saveSettings(): Promise<void> {
   await store.set("settings", settings);
   await store.save();
@@ -165,6 +160,11 @@ async function startWatchers(): Promise<void> {
       // The folder can be disconnected; settings keeps it so the user can repair it.
     }
   }
+  const status = document.querySelector<HTMLElement>("#watch-status");
+  if (status) {
+    status.dataset.active = String(unwatchers.length > 0);
+    status.textContent = unwatchers.length ? "后台监听中" : "监听未连接";
+  }
 }
 
 async function scanExisting(): Promise<void> {
@@ -202,18 +202,19 @@ async function decideSelected(keep: boolean): Promise<void> {
   if (!suggestion || deciding) return;
   const destination = (document.querySelector<HTMLInputElement>("#destination")?.value ?? "").trim();
   const name = (document.querySelector<HTMLInputElement>("#filename")?.value ?? "").trim();
-  if (!keep && (!destination || !name)) return;
+  const expectedAction = document.querySelector<HTMLButtonElement>("#confirm")?.dataset.action;
+  if (!keep && (!destination || !name || !expectedAction)) return;
   const ticket = queue.begin(suggestion.source);
   deciding = true;
   try {
     const base = { source: suggestion.source, revision: suggestion.revision };
     const result = await invoke<{ destination: string; revision: string | null }>(
-      keep ? "keep_suggestion" : "confirm_suggestion", keep ? base : { ...base, destination, name });
+      keep ? "keep_suggestion" : "confirm_suggestion", keep ? base : { ...base, destination, name, expectedAction });
     queue.handled(suggestion.source, suggestion.revision);
     if (result.revision) queue.handled(result.destination, result.revision);
     // If a concurrent edit arrived around the decision, let that new version through.
     scheduleAnalyze(suggestion.source);
-    if (result.destination !== suggestion.source && settings.watched.includes(dirname(result.destination))) {
+    if (result.destination !== suggestion.source && settings.watched.includes(parentFolder(result.destination))) {
       scheduleAnalyze(result.destination);
     }
   } catch (error) {
@@ -285,36 +286,71 @@ function welcomeView(): string {
   const watched = settings.watched.map(path => `<span class="path-chip">${escapeHtml(path)}<button data-remove-watch="${escapeHtml(path)}">×</button></span>`).join("");
   const roots = settings.roots.map(path => `<span class="path-chip">${escapeHtml(path)}<button data-remove-root="${escapeHtml(path)}">×</button></span>`).join("");
   return `<main class="welcome">
-    <div class="brand-mark" aria-hidden="true"><span></span></div>
-    <p class="eyebrow">WELCOME TO SAVEPILOT</p>
-    <h1>让每个文件，一开始就在正确的位置。</h1>
-    <p class="lead">SavePilot 在本地理解文件内容，结合你的目录结构提出建议。移动和重命名永远由你确认。</p>
+    <img class="brand-icon" src="${appIcon}" alt="">
+    <h1>设置 SavePilot</h1>
+    <p class="lead">选择监听位置和归档范围。每次移动或改名，都由你确认。</p>
     <section class="setup-card">
-      <div><strong>1　监听位置</strong><p>新文件出现的位置，例如“下载”或“桌面”。</p><div class="chips">${watched || "<em>尚未选择</em>"}</div></div>
+      <div><strong>监听位置</strong><p>新文件出现的位置，例如“下载”或“桌面”。</p><div class="chips">${watched || "<em>尚未选择</em>"}</div></div>
       <button class="secondary" id="add-watch">选择文件夹</button>
-      <div><strong>2　归档范围</strong><p>SavePilot 从这些目录学习你的分类结构。</p><div class="chips">${roots || "<em>尚未选择</em>"}</div></div>
+      <div><strong>归档范围</strong><p>SavePilot 从这些目录学习你的分类结构。</p><div class="chips">${roots || "<em>尚未选择</em>"}</div></div>
       <button class="secondary" id="add-root">选择文件夹</button>
     </section>
     <button class="primary large" id="start" ${!settings.watched.length || !settings.roots.length ? "disabled" : ""}>开始使用</button>
-    <p class="privacy">本地优先 · 不会擅自移动文件 · Ollama 可选</p>
   </main>`;
 }
 
+function fileIcon(path: string): string {
+  const suffix = basename(path).match(/\.([a-z0-9]{1,6})$/i)?.[1].toUpperCase() ?? "";
+  const type = suffix === "PDF" ? "pdf" : /^(XLSX?|CSV|ODS)$/.test(suffix) ? "sheet" : "document";
+  return `<span aria-hidden="true" class="file-icon ${type}"><span>${suffix || "···"}</span></span>`;
+}
+
 function detailView(suggestion?: Suggestion): string {
-  if (!suggestion) return `<section class="empty"><div class="empty-icon">✓</div><h2>暂时没有待处理建议</h2><p>SavePilot 会继续在后台关注你选择的文件夹。</p><button class="secondary" id="scan-empty">扫描现有文件</button></section>`;
+  if (!suggestion) return `<section class="empty"><span class="empty-icon" aria-hidden="true">✓</span><h2>审核队列已清空</h2><p>新建议会出现在这里。</p><button class="secondary" id="scan-empty">扫描现有文件</button></section>`;
+  const name = basename(suggestion.source);
+  const action = editedAction(suggestion.source, suggestion.destination, suggestion.proposed_file_name);
+  const confidence = reviewAction(suggestion) === "move" ? reviewBadge(suggestion) : "";
   return `<section class="detail" data-source-path="${escapeHtml(suggestion.source)}" data-revision="${escapeHtml(suggestion.revision)}">
-    <header class="file-header"><div><p class="eyebrow">正在审核</p><h2 title="${escapeHtml(suggestion.source)}">${escapeHtml(basename(suggestion.source))}</h2><p title="${escapeHtml(dirname(suggestion.source))}">${escapeHtml(dirname(suggestion.source))}</p></div><span id="review-badge" class="confidence">${reviewBadge(suggestion)}</span></header>
-    <div class="card destination-card"><label for="destination">推荐存放位置</label><div class="path-autocomplete"><input id="destination" value="${escapeHtml(suggestion.destination)}" spellcheck="false" autocomplete="off"><div class="path-suggestions" id="path-suggestions"></div></div><p>${suggestion.creates_folder ? "＋ 将新建文件夹　" : ""}${escapeHtml(suggestion.reason)}</p></div>
-    <div class="card"><label for="filename">文件名</label><input id="filename" value="${escapeHtml(suggestion.proposed_file_name)}" spellcheck="false"><p>${suggestion.changes_name ? `建议从“${escapeHtml(basename(suggestion.source))}”重命名` : "文件名清晰，无需额外判断"}</p></div>
-    <div class="card"><label>识别到的内容</label><p class="summary">${escapeHtml(suggestion.summary || "没有可显示的摘要")}</p><div class="signals">${suggestion.signals.map(signal => `<span>${escapeHtml(signal)}</span>`).join("")}</div></div>
-    <footer class="actions"><button class="ghost" id="dismiss">${reviewAction(suggestion) === "rename" ? "保留原名" : "保留原位"}</button><button class="primary" id="confirm">确认</button></footer>
+    <header class="file-header">${fileIcon(suggestion.source)}<div><h1>${escapeHtml(name)}</h1><p class="source-location"><span>当前位置</span><bdi dir="auto">${escapeHtml(parentFolder(suggestion.source))}</bdi></p></div></header>
+    <section class="decision" aria-labelledby="action-title">
+      <header class="decision-header"><h2 id="action-title">${escapeHtml(action.title)}</h2><span id="new-folder" ${suggestion.creates_folder ? "" : "hidden"}>将新建文件夹</span></header>
+      <div class="fields">
+        <label for="destination">目标文件夹</label><div class="path-autocomplete"><input id="destination" value="${escapeHtml(suggestion.destination)}" title="${escapeHtml(suggestion.destination)}" dir="auto" spellcheck="false" autocomplete="off"><div class="path-suggestions" id="path-suggestions"></div></div>
+        <label for="filename">保存文件名 <span class="filename-policy">同名时自动加序号</span></label><input id="filename" value="${escapeHtml(suggestion.proposed_file_name)}" dir="auto" spellcheck="false" autocomplete="off" aria-describedby="effective-name"><small id="effective-name" hidden></small>
+      </div>
+      <footer class="actions"><button class="secondary" id="dismiss" ${action.keep ? "" : "hidden"}>${action.keep}</button><button class="primary" id="confirm" data-action="${action.kind}">${action.confirm}</button></footer>
+    </section>
+    <details class="evidence"><summary>判断依据<span id="review-badge" ${confidence ? "" : "hidden"}>${confidence}</span></summary>
+      <div class="evidence-content">
+        ${suggestion.reason ? `<p>${escapeHtml(suggestion.reason)}</p>` : ""}
+        ${suggestion.summary ? `<h3>内容摘要</h3><p>${escapeHtml(suggestion.summary)}</p>` : ""}
+        ${suggestion.signals.length ? `<p class="signals">识别线索　${suggestion.signals.map(escapeHtml).join(" · ")}</p>` : ""}
+      </div>
+    </details>
   </section>`;
 }
 
-function updateReviewBadge(destination: string): void {
-  const selected = queue.items.find(item => item.source === selectedSource);
-  const badge = document.querySelector<HTMLElement>("#review-badge");
-  if (selected && badge) badge.hidden = destination.trim() !== selected.destination;
+function syncDraft(): void {
+  const item = queue.items.find(row => row.source === selectedSource);
+  const destination = document.querySelector<HTMLInputElement>("#destination")?.value.trim();
+  const name = document.querySelector<HTMLInputElement>("#filename")?.value.trim();
+  const confirm = document.querySelector<HTMLButtonElement>("#confirm");
+  if (!item || !confirm) return;
+  const ready = Boolean(destination && name);
+  const effective = name ? effectiveFileName(item.source, name) : "";
+  const hint = document.querySelector<HTMLElement>("#effective-name")!;
+  hint.hidden = !effective || effective === name;
+  hint.textContent = hint.hidden ? "" : `实际保存文件名：${effective}`;
+  const action = editedAction(item.source, destination ?? "", name ?? "");
+  confirm.disabled = !ready;
+  confirm.dataset.action = action.kind;
+  confirm.textContent = ready ? action.confirm : "确认";
+  document.querySelector("#action-title")!.textContent = ready ? action.title : "编辑存放位置和文件名";
+  const dismiss = document.querySelector<HTMLButtonElement>("#dismiss")!;
+  dismiss.hidden = ready && !action.keep;
+  dismiss.textContent = ready ? action.keep : "保留原文件";
+  document.querySelector<HTMLElement>("#review-badge")!.hidden = destination !== item.destination || reviewAction(item) !== "move";
+  document.querySelector<HTMLElement>("#new-folder")!.hidden = destination !== item.destination || !item.creates_folder;
 }
 
 function renderPathSuggestions(input?: HTMLInputElement): void {
@@ -330,7 +366,9 @@ function renderPathSuggestions(input?: HTMLInputElement): void {
       const destination = document.querySelector<HTMLInputElement>("#destination");
       if (destination) {
         destination.value = button.dataset.pathSuggestion ?? destination.value;
-        updateReviewBadge(destination.value);
+        destination.title = destination.value;
+        syncDraft();
+        destination.focus();
       }
       folderPathSuggestions = [];
       renderPathSuggestions(destination ?? undefined);
@@ -342,7 +380,8 @@ function bindPathAutocomplete(): void {
   const input = document.querySelector<HTMLInputElement>("#destination");
   if (!input) return;
   input.addEventListener("input", () => {
-    updateReviewBadge(input.value);
+    input.title = input.value;
+    syncDraft();
     if (pathSearchTimer !== undefined) window.clearTimeout(pathSearchTimer);
     const searchSequence = ++pathSearchSequence;
     const query = input.value.trim();
@@ -364,14 +403,34 @@ function bindPathAutocomplete(): void {
     }, 260);
   });
   input.addEventListener("focus", () => renderPathSuggestions(input));
-  input.addEventListener("blur", () => window.setTimeout(() => {
+  input.parentElement?.addEventListener("keydown", event => {
+    if (event.key === "Escape") {
+      ++pathSearchSequence;
+      folderPathSuggestions = [];
+      input.focus();
+      renderPathSuggestions(input);
+      return;
+    }
+    const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>("#path-suggestions button"));
+    if (!buttons.length || (event.key !== "ArrowDown" && event.key !== "ArrowUp")) return;
+    event.preventDefault();
+    const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
+    const next = event.key === "ArrowDown" ? Math.min(at + 1, buttons.length - 1) : at - 1;
+    (buttons[next] ?? input).focus();
+  });
+  input.parentElement?.addEventListener("focusout", () => window.setTimeout(() => {
+    if (input.parentElement?.contains(document.activeElement)) return;
     folderPathSuggestions = [];
     renderPathSuggestions(input);
   }, 120));
 }
 
 function queueMarkup(): string {
-  return queue.items.map(item => `<button class="queue-item ${item.source === selectedSource ? "selected" : ""}" data-source="${escapeHtml(item.source)}"><strong>${escapeHtml(basename(item.source))}</strong><span>→ ${escapeHtml(reviewAction(item) === "rename" ? item.proposed_file_name : basename(item.destination))}</span></button>`).join("");
+  return queue.items.map(item => {
+    const active = item.source === selectedSource;
+    const hint = reviewAction(item) === "rename" ? `改名为 ${item.proposed_file_name}` : `移至 ${basename(item.destination)}`;
+    return `<button class="queue-item ${active ? "selected" : ""}" ${active ? 'aria-current="true"' : ""} title="${escapeHtml(item.source)}" data-source="${escapeHtml(item.source)}">${fileIcon(item.source)}<span class="queue-copy"><strong>${escapeHtml(basename(item.source))}</strong><small>${escapeHtml(hint)}</small></span></button>`;
+  }).join("");
 }
 
 function refreshQueueView(): void {
@@ -379,11 +438,17 @@ function refreshQueueView(): void {
   if (!sidebar) return;
   const selected = queue.items.find(item => item.source === selectedSource) ?? queue.items[0];
   selectedSource = selected?.source ?? "";
+  const focusedRow = sidebar.contains(document.activeElement)
+    ? (document.activeElement as HTMLElement).closest<HTMLElement>("[data-source]")?.dataset.source : undefined;
   sidebar.innerHTML = queueMarkup();
-  const count = app.querySelector(".nav.active b");
+  if (focusedRow) sidebar.querySelector<HTMLButtonElement>(`[data-source="${CSS.escape(focusedRow)}"]`)?.focus({ preventScroll: true });
+  const count = app.querySelector(".queue-heading b");
   if (count) count.textContent = String(queue.items.length);
   const scan = app.querySelector("#scan");
-  if (scan) scan.textContent = `↻　${scanning ? "扫描中…" : "扫描现有文件"}`;
+  if (scan) {
+    scan.querySelector(".scan-label")!.textContent = scanning ? "扫描中…" : "扫描现有文件";
+    (scan as HTMLButtonElement).disabled = scanning;
+  }
   const detail = app.querySelector<HTMLElement>(".detail, .empty");
   if (detail && (detail.dataset.sourcePath !== selected?.source || detail.dataset.revision !== selected?.revision)) {
     detail.outerHTML = detailView(selected);
@@ -395,20 +460,20 @@ function appView(): string {
   const selected = queue.items.find(item => item.source === selectedSource) ?? queue.items[0];
   if (selected && selectedSource !== selected.source) selectedSource = selected.source;
   return `<div class="shell">
-    <aside><div class="sidebar-brand"><div class="brand-mark small"><span></span></div><strong>SavePilot</strong></div>
-      <button class="nav active"><span>⌁</span>审核队列 <b>${queue.items.length}</b></button>
+    <aside aria-label="审核队列"><div class="sidebar-brand"><img src="${appIcon}" alt=""><strong>SavePilot</strong></div>
+      <div class="queue-heading"><span>待审核文件</span><b>${queue.items.length}</b></div>
       <div class="queue">${queueMarkup()}</div>
-      <div class="sidebar-bottom"><button class="nav" id="scan">↻　${scanning ? "扫描中…" : "扫描现有文件"}</button><button class="nav" id="settings">⚙　设置</button></div>
+      <div class="sidebar-bottom"><button class="nav" id="scan" ${scanning ? "disabled" : ""}><span class="nav-icon" aria-hidden="true">↻</span><span class="scan-label">${scanning ? "扫描中…" : "扫描现有文件"}</span></button><button class="nav" id="settings"><span class="nav-icon" aria-hidden="true">⚙</span>设置</button></div>
     </aside>
-    <main class="workspace"><div class="topbar"><span class="status-dot"></span><span>后台监听中</span><button class="update-badge" id="show-update" ${availableUpdate ? `title="下载 ${escapeHtml(availableUpdate.version)}"` : "hidden"}><i></i>新版本</button><button class="icon-button" id="refresh-doctor" title="检查增强功能">✦</button></div>${detailView(selected)}</main>
+    <main class="workspace"><div class="topbar"><strong>文件审核</strong><span id="watch-status" data-active="${unwatchers.length > 0}">${unwatchers.length ? "后台监听中" : "监听未连接"}</span><button class="update-badge" id="show-update" ${availableUpdate ? `title="下载 ${escapeHtml(availableUpdate.version)}"` : "hidden"}>新版本</button></div>${detailView(selected)}</main>
     <dialog id="settings-dialog"><form method="dialog"><header><h2>设置</h2><button value="close" aria-label="关闭">×</button></header>
       <label>监听文件夹</label><div class="settings-list">${settings.watched.map(path => `<span>${escapeHtml(path)}<button type="button" data-remove-watch="${escapeHtml(path)}">移除</button></span>`).join("")}</div><button type="button" class="secondary" id="settings-add-watch">添加…</button>
       <label>归档根目录</label><div class="settings-list">${settings.roots.map(path => `<span>${escapeHtml(path)}<button type="button" data-remove-root="${escapeHtml(path)}">移除</button></span>`).join("")}</div><button type="button" class="secondary" id="settings-add-root">添加…</button>
       <label class="toggle"><input type="checkbox" id="autostart" ${settings.launchAtLogin ? "checked" : ""}> 登录系统时启动</label>
-      <div class="enhancement"><strong>高级识别</strong><span>${doctor?.ollama.available ? `Ollama 已连接${doctor.ollama.models.length ? ` · ${doctor.ollama.models.length} 个模型` : ""}` : "Ollama 未连接（可选）"}</span><span>PDF ${doctor?.pdf ? "可用" : "基础模式"} · OCR ${doctor?.ocr ? "可用" : "未安装"}</span></div>
+      <div class="enhancement"><strong>高级识别</strong><button type="button" class="text-button" id="refresh-doctor">重新检查</button><span>${doctor?.ollama.available ? `Ollama 已连接${doctor.ollama.models.length ? ` · ${doctor.ollama.models.length} 个模型` : ""}` : "Ollama 未连接（可选）"}</span><span>PDF ${doctor?.pdf ? "可用" : "基础模式"} · OCR ${doctor?.ocr ? "可用" : "未安装"}</span></div>
       <div class="dialog-actions"><div><button type="button" class="secondary" id="reindex">更新文件夹主题</button><button type="button" class="ghost compact" id="check-update">${checkingUpdate ? "检查中…" : "检查更新"}</button></div><button class="primary" value="close">完成</button></div>
     </form></dialog>
-    <dialog id="update-dialog"><form method="dialog"><header><div><p class="eyebrow">UPDATE AVAILABLE</p><h2>发现新版本 ${availableUpdate ? escapeHtml(availableUpdate.version) : ""}</h2></div><button value="close" aria-label="关闭">×</button></header>
+    <dialog id="update-dialog"><form method="dialog"><header><div><h2>发现新版本 ${availableUpdate ? escapeHtml(availableUpdate.version) : ""}</h2></div><button value="close" aria-label="关闭">×</button></header>
       <p class="update-title">${availableUpdate ? escapeHtml(availableUpdate.title) : ""}</p><div class="update-notes">${availableUpdate ? escapeHtml(availableUpdate.notes || "包含最新的功能改进和问题修复。") : ""}</div>
       <div class="dialog-actions"><button type="button" class="ghost" id="release-page">查看发布页</button><button type="button" class="primary" id="download-update">下载更新</button></div>
     </form></dialog>
@@ -429,9 +494,12 @@ function bindCommon(): void {
 }
 
 function bindDetail(): void {
+  ++pathSearchSequence;
+  folderPathSuggestions = [];
   document.querySelector("#scan-empty")?.addEventListener("click", () => void scanExisting());
   document.querySelector("#confirm")?.addEventListener("click", () => void decideSelected(false));
   document.querySelector("#dismiss")?.addEventListener("click", () => void decideSelected(true));
+  document.querySelector("#filename")?.addEventListener("input", syncDraft);
   bindPathAutocomplete();
 }
 

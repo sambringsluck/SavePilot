@@ -65,17 +65,56 @@ struct FileSuggestion: Identifiable, Hashable {
         }
     }
 
+    struct ReviewChoice: Equatable {
+        let folder: URL
+        let fileName: String
+        let action: ReviewAction
+    }
+
     var reviewAction: ReviewAction { action(for: finalDestinationFolder, name: proposedFileName) }
 
     func action(for folder: URL, name: String) -> ReviewAction {
-        let moves = source.deletingLastPathComponent().standardizedFileURL.path != folder.standardizedFileURL.path
-        let renames = normalizedFileName(name) != source.lastPathComponent
+        reviewChoice(for: folder, name: name).action
+    }
+
+    func reviewChoice(for folder: URL, name: String) -> ReviewChoice {
+        let target = Self.resolvedReviewFolder(folder)
+        let parent = source.deletingLastPathComponent()
+        let moves = parent.path != folder.path && Self.resolvedReviewFolder(parent).path != target.path
+        let fileName = normalizedFileName(name)
+        let renames = fileName != source.lastPathComponent
+        let action: ReviewAction
         switch (moves, renames) {
-        case (false, false): return .keep
-        case (false, true): return .rename
-        case (true, false): return .move
-        case (true, true): return .moveAndRename
+        case (false, false): action = .keep
+        case (false, true): action = .rename
+        case (true, false): action = .move
+        case (true, true): action = .moveAndRename
         }
+        return ReviewChoice(folder: target, fileName: fileName, action: action)
+    }
+
+    // Foundation collapses ".." lexically when the full path does not exist.
+    // Resolve the existing prefix first so a link/../new target follows the link.
+    static func resolvedReviewFolder(_ folder: URL) -> URL {
+        var prefix = folder.path as NSString
+        var missing: [String] = []
+        while prefix.length > 1, !FileManager.default.fileExists(atPath: prefix as String) {
+            missing.append(prefix.lastPathComponent)
+            prefix = prefix.deletingLastPathComponent as NSString
+        }
+        var target = URL(fileURLWithPath: prefix as String, isDirectory: true).resolvingSymlinksInPath()
+        for component in missing.reversed() {
+            switch component {
+            case ".": continue
+            case "..": target.deleteLastPathComponent()
+            default:
+                target.appendPathComponent(component, isDirectory: true)
+                if FileManager.default.fileExists(atPath: target.path) {
+                    target = target.resolvingSymlinksInPath()
+                }
+            }
+        }
+        return target.standardizedFileURL
     }
 
     var reviewSummary: String {
@@ -124,12 +163,12 @@ enum SuggestionDependencyResolver {
         for suggestion: FileSuggestion,
         in suggestions: [FileSuggestion]
     ) -> FileSuggestion? {
-        let target = suggestion.finalDestinationFolder.standardizedFileURL.path
+        let target = FileSuggestion.resolvedReviewFolder(suggestion.finalDestinationFolder).path
         return suggestions.first { candidate in
             guard candidate.id != suggestion.id,
                   (try? candidate.source.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
             else { return false }
-            return candidate.finalDestinationURL.standardizedFileURL.path == target
+            return FileSuggestion.resolvedReviewFolder(candidate.finalDestinationURL).path == target
         }
     }
 
@@ -139,9 +178,9 @@ enum SuggestionDependencyResolver {
         to actualFolder: URL,
         reasonSuffix: String
     ) -> [FileSuggestion] {
-        let plannedPath = plannedFolder.standardizedFileURL.path
+        let plannedPath = FileSuggestion.resolvedReviewFolder(plannedFolder).path
         return suggestions.map { suggestion in
-            guard suggestion.finalDestinationFolder.standardizedFileURL.path == plannedPath else {
+            guard FileSuggestion.resolvedReviewFolder(suggestion.finalDestinationFolder).path == plannedPath else {
                 return suggestion
             }
             return FileSuggestion(

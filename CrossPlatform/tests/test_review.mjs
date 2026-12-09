@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { reviewAction, reviewBadge } from "../Desktop/src/review.ts";
+import { editedAction, effectiveFileName, reviewAction, reviewBadge } from "../Desktop/src/review.ts";
 
 const cases = [
   ["rename in place", "/inbox/scan.txt", "/inbox", true, true, "rename", "仅建议改名"],
@@ -69,4 +69,40 @@ test("late scans cannot reinstate old revisions or discard a newer edit", () => 
   q.publish(path, null, deletion);
   assert.deepEqual(q.items, []);
   q.end(deletion);
+});
+
+const draftCases = [
+  ["POSIX sibling/parent", "/inbox/scan.pdf", "/archive/../inbox/.", "scan.pdf", "确认保留", "保留原位和原名"],
+  ["different normalized folder", "/inbox/scan.pdf", "/drafts/../archive/.", "final.pdf", "确认移动并改名", "移至「archive」并改名"],
+  ["POSIX root", "/inbox/scan.pdf", "/archive/../../", "scan.pdf", "确认移动", "移至「/」"],
+  ["root-level file", "/scan.pdf", "/drafts/..", "final.pdf", "确认改名", "在原目录改名"],
+  ["Windows separators and case", "C:\\Inbox\\scan.PDF", "c:/ARCHIVE/../Inbox/.", "scan", "确认保留", "保留原位和原名"],
+  ["Windows drive root", "C:\\inbox\\scan.pdf", "D:\\..\\.", "scan.pdf", "确认移动", "移至「D:\\」"],
+  ["UNC share cannot traverse above root", "\\\\host\\share\\scan.pdf", "\\\\HOST\\share\\a\\..\\..", "final.pdf", "确认改名", "在原目录改名"],
+  ["preserved extension", "/inbox/scan.pdf", "/inbox", "scan.docx", "确认保留", "保留原位和原名"],
+  ["no extension on source", "/inbox/notes", "/inbox", "notes.md", "确认改名", "在原目录改名"],
+  ["POSIX case", "/inbox/scan.pdf", "/Inbox", "scan.pdf", "确认移动", "移至「Inbox」"],
+  ["home expansion belongs to engine", "/inbox/scan.pdf", "~/inbox", "scan.pdf", "确认存放", "按填写的目录存放"],
+  ["relative path belongs to engine", "/inbox/scan.pdf", "../inbox", "scan.pdf", "确认存放", "按填写的目录存放"],
+];
+for (const [label, source, destination, name, confirm, title] of draftCases) {
+  test("edited action: " + label, () => {
+    const draft = editedAction(source, destination, name);
+    assert.deepEqual([draft.confirm, draft.title], [confirm, title]);
+  });
+}
+
+
+test("the explicit confirmation labels, IPC operation and effective filename agree", () => {
+  const name = "notes.pdf", source = "/inbox/" + name;
+  for (const [folder, draft, kind, finalName] of [
+    ["/inbox", "notes.docx", "keep", name],
+    ["/inbox", "chosen", "rename", "chosen.pdf"],
+    ["/archive", name, "move", name],
+    ["/archive", "chosen", "move-and-rename", "chosen.pdf"],
+    ["~/archive", name, "organize", name],
+  ]) {
+    assert.equal(editedAction(source, folder, draft).kind, kind);
+    assert.equal(effectiveFileName(source, draft), finalName);
+  }
 });

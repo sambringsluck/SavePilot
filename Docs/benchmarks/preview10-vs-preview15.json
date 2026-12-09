@@ -1,0 +1,1544 @@
+{
+  "baseline": "v1.2.0-preview.10",
+  "candidate": "v1.2.0-preview.15",
+  "native_destinations": [
+    {
+      "file": "section-Q.txt",
+      "expected": "生物",
+      "baseline": "KEEP",
+      "candidate": "生物"
+    },
+    {
+      "file": "section-K.txt",
+      "expected": "数学",
+      "baseline": "KEEP",
+      "candidate": "数学"
+    },
+    {
+      "file": "section-J.txt",
+      "expected": "统计",
+      "baseline": "KEEP",
+      "candidate": "统计"
+    },
+    {
+      "file": "section-R.txt",
+      "expected": "化学",
+      "baseline": "KEEP",
+      "candidate": "化学"
+    },
+    {
+      "file": "section-T.txt",
+      "expected": "计算机",
+      "baseline": "KEEP",
+      "candidate": "计算机"
+    },
+    {
+      "file": "section-Y.txt",
+      "expected": "物理",
+      "baseline": "KEEP",
+      "candidate": "物理"
+    },
+    {
+      "file": "section-W.txt",
+      "expected": "历史",
+      "baseline": "KEEP",
+      "candidate": "历史"
+    },
+    {
+      "file": "section-L.txt",
+      "expected": "经济学",
+      "baseline": "KEEP",
+      "candidate": "经济学"
+    },
+    {
+      "file": "section-N.txt",
+      "expected": "语言",
+      "baseline": "KEEP",
+      "candidate": "语言"
+    },
+    {
+      "file": "scan-72.txt",
+      "expected": "数学",
+      "baseline": "KEEP",
+      "candidate": "数学"
+    },
+    {
+      "file": "scan-57.txt",
+      "expected": "化学",
+      "baseline": "KEEP",
+      "candidate": "化学"
+    },
+    {
+      "file": "scan-99.txt",
+      "expected": "历史",
+      "baseline": "KEEP",
+      "candidate": "历史"
+    },
+    {
+      "file": "scan-84.txt",
+      "expected": "统计",
+      "baseline": "KEEP",
+      "candidate": "统计"
+    },
+    {
+      "file": "scan-61.txt",
+      "expected": "物理",
+      "baseline": "KEEP",
+      "candidate": "物理"
+    },
+    {
+      "file": "form-91.txt",
+      "expected": "合同与法律",
+      "baseline": "化学",
+      "candidate": "合同与法律"
+    },
+    {
+      "file": "form-32.txt",
+      "expected": "医疗",
+      "baseline": "数学",
+      "candidate": "医疗"
+    },
+    {
+      "file": "form-66.txt",
+      "expected": "收据",
+      "baseline": "语言",
+      "candidate": "收据"
+    },
+    {
+      "file": "form-56.txt",
+      "expected": "旅行",
+      "baseline": "统计",
+      "candidate": "旅行"
+    },
+    {
+      "file": "scan-46.txt",
+      "expected": "合同与法律",
+      "baseline": "生物",
+      "candidate": "合同与法律"
+    },
+    {
+      "file": "week-4.txt",
+      "expected": "物理",
+      "baseline": "物理",
+      "candidate": "物理"
+    },
+    {
+      "file": "exercise-2.txt",
+      "expected": "历史",
+      "baseline": "历史",
+      "candidate": "历史"
+    },
+    {
+      "file": "problems-3.txt",
+      "expected": "统计",
+      "baseline": "统计",
+      "candidate": "统计"
+    },
+    {
+      "file": "index-card.txt",
+      "expected": "语言",
+      "baseline": "语言",
+      "candidate": "语言"
+    },
+    {
+      "file": "form-58.txt",
+      "expected": "医疗",
+      "baseline": "医疗",
+      "candidate": "医疗"
+    },
+    {
+      "file": "trip-7.txt",
+      "expected": "旅行",
+      "baseline": "旅行",
+      "candidate": "旅行"
+    },
+    {
+      "file": "hw19.txt",
+      "expected": "学习",
+      "baseline": "学习",
+      "candidate": "学习"
+    },
+    {
+      "file": "card-182.txt",
+      "expected": "KEEP",
+      "baseline": "KEEP",
+      "candidate": "KEEP"
+    },
+    {
+      "file": "收据记录.txt",
+      "expected": "收据",
+      "baseline": "收据",
+      "candidate": "收据"
+    },
+    {
+      "file": "index-24.txt",
+      "expected": "KEEP",
+      "baseline": "KEEP",
+      "candidate": "KEEP"
+    },
+    {
+      "file": "info-32.txt",
+      "expected": "KEEP",
+      "baseline": "KEEP",
+      "candidate": "KEEP"
+    },
+    {
+      "file": "card-42.txt",
+      "expected": "KEEP",
+      "baseline": "KEEP",
+      "candidate": "KEEP"
+    },
+    {
+      "file": "list-63.txt",
+      "expected": "KEEP",
+      "baseline": "KEEP",
+      "candidate": "KEEP"
+    },
+    {
+      "file": "brief-318.txt",
+      "expected": "KEEP",
+      "baseline": "KEEP",
+      "candidate": "KEEP"
+    },
+    {
+      "file": "card-913.txt",
+      "expected": "KEEP",
+      "baseline": "KEEP",
+      "candidate": "KEEP"
+    },
+    {
+      "file": "card-721.txt",
+      "expected": "KEEP",
+      "baseline": "KEEP",
+      "candidate": "KEEP"
+    }
+  ],
+  "portable_destinations": {
+    "baseline": {
+      "total": 32,
+      "correct": 19,
+      "actionable": 25,
+      "actionable_correct": 14,
+      "missed_actions": 2
+    },
+    "candidate": {
+      "total": 32,
+      "correct": 30,
+      "actionable": 23,
+      "actionable_correct": 23,
+      "missed_actions": 2
+    },
+    "fixed": 11,
+    "regressions": 0,
+    "paired_bootstrap_delta_95": [
+      0.1875,
+      0.5
+    ],
+    "by_group": {
+      "generic title": {
+        "baseline": {
+          "total": 6,
+          "correct": 6,
+          "actionable": 6,
+          "actionable_correct": 6,
+          "missed_actions": 0
+        },
+        "candidate": {
+          "total": 6,
+          "correct": 6,
+          "actionable": 6,
+          "actionable_correct": 6,
+          "missed_actions": 0
+        }
+      },
+      "curriculum": {
+        "baseline": {
+          "total": 5,
+          "correct": 0,
+          "actionable": 5,
+          "actionable_correct": 0,
+          "missed_actions": 0
+        },
+        "candidate": {
+          "total": 5,
+          "correct": 5,
+          "actionable": 5,
+          "actionable_correct": 5,
+          "missed_actions": 0
+        }
+      },
+      "protected folder": {
+        "baseline": {
+          "total": 5,
+          "correct": 1,
+          "actionable": 5,
+          "actionable_correct": 1,
+          "missed_actions": 0
+        },
+        "candidate": {
+          "total": 5,
+          "correct": 5,
+          "actionable": 4,
+          "actionable_correct": 4,
+          "missed_actions": 0
+        }
+      },
+      "other root": {
+        "baseline": {
+          "total": 2,
+          "correct": 0,
+          "actionable": 2,
+          "actionable_correct": 0,
+          "missed_actions": 0
+        },
+        "candidate": {
+          "total": 2,
+          "correct": 2,
+          "actionable": 1,
+          "actionable_correct": 1,
+          "missed_actions": 0
+        }
+      },
+      "project": {
+        "baseline": {
+          "total": 3,
+          "correct": 3,
+          "actionable": 3,
+          "actionable_correct": 3,
+          "missed_actions": 0
+        },
+        "candidate": {
+          "total": 3,
+          "correct": 3,
+          "actionable": 3,
+          "actionable_correct": 3,
+          "missed_actions": 0
+        }
+      },
+      "document intent": {
+        "baseline": {
+          "total": 4,
+          "correct": 4,
+          "actionable": 4,
+          "actionable_correct": 4,
+          "missed_actions": 0
+        },
+        "candidate": {
+          "total": 4,
+          "correct": 4,
+          "actionable": 4,
+          "actionable_correct": 4,
+          "missed_actions": 0
+        }
+      },
+      "abstain": {
+        "baseline": {
+          "total": 3,
+          "correct": 3,
+          "actionable": 0,
+          "actionable_correct": 0,
+          "missed_actions": 0
+        },
+        "candidate": {
+          "total": 3,
+          "correct": 3,
+          "actionable": 0,
+          "actionable_correct": 0,
+          "missed_actions": 0
+        }
+      },
+      "polysemy": {
+        "baseline": {
+          "total": 2,
+          "correct": 1,
+          "actionable": 0,
+          "actionable_correct": 0,
+          "missed_actions": 1
+        },
+        "candidate": {
+          "total": 2,
+          "correct": 1,
+          "actionable": 0,
+          "actionable_correct": 0,
+          "missed_actions": 1
+        }
+      },
+      "weak evidence": {
+        "baseline": {
+          "total": 2,
+          "correct": 1,
+          "actionable": 0,
+          "actionable_correct": 0,
+          "missed_actions": 1
+        },
+        "candidate": {
+          "total": 2,
+          "correct": 1,
+          "actionable": 0,
+          "actionable_correct": 0,
+          "missed_actions": 1
+        }
+      }
+    },
+    "cases": [
+      {
+        "group": "generic title",
+        "filename": "hw7.txt",
+        "expected": "物理",
+        "predicted": "物理",
+        "correct": true,
+        "baseline": "物理"
+      },
+      {
+        "group": "generic title",
+        "filename": "scan42.txt",
+        "expected": "统计",
+        "predicted": "统计",
+        "correct": true,
+        "baseline": "统计"
+      },
+      {
+        "group": "generic title",
+        "filename": "doc008.txt",
+        "expected": "历史",
+        "predicted": "历史",
+        "correct": true,
+        "baseline": "历史"
+      },
+      {
+        "group": "generic title",
+        "filename": "image7.txt",
+        "expected": "化学",
+        "predicted": "化学",
+        "correct": true,
+        "baseline": "化学"
+      },
+      {
+        "group": "generic title",
+        "filename": "document5.txt",
+        "expected": "经济学",
+        "predicted": "经济学",
+        "correct": true,
+        "baseline": "经济学"
+      },
+      {
+        "group": "generic title",
+        "filename": "hw6.txt",
+        "expected": "数学",
+        "predicted": "数学",
+        "correct": true,
+        "baseline": "数学"
+      },
+      {
+        "group": "curriculum",
+        "filename": "AP Physics C Homework.txt",
+        "expected": "物理",
+        "predicted": "物理",
+        "correct": true,
+        "baseline": "AP物理课程"
+      },
+      {
+        "group": "curriculum",
+        "filename": "IB Economics Notes.txt",
+        "expected": "经济学",
+        "predicted": "经济学",
+        "correct": true,
+        "baseline": "IB经济学课程"
+      },
+      {
+        "group": "curriculum",
+        "filename": "AP Biology Class.txt",
+        "expected": "生物",
+        "predicted": "生物",
+        "correct": true,
+        "baseline": "AP生物课程"
+      },
+      {
+        "group": "curriculum",
+        "filename": "IB Chemistry Lab.txt",
+        "expected": "化学",
+        "predicted": "化学",
+        "correct": true,
+        "baseline": "IB化学项目"
+      },
+      {
+        "group": "curriculum",
+        "filename": "AP English reading.txt",
+        "expected": "语言",
+        "predicted": "语言",
+        "correct": true,
+        "baseline": "AP语言项目"
+      },
+      {
+        "group": "protected folder",
+        "filename": "lab notes.txt",
+        "expected": "物理",
+        "predicted": "物理",
+        "correct": true,
+        "baseline": "alice-submission/物理"
+      },
+      {
+        "group": "protected folder",
+        "filename": "课后练习.txt",
+        "expected": "物理",
+        "predicted": "物理",
+        "correct": true,
+        "baseline": "alice-submission/物理"
+      },
+      {
+        "group": "protected folder",
+        "filename": "biology labs.txt",
+        "expected": "生物",
+        "predicted": "生物",
+        "correct": true,
+        "baseline": "alice-submission/生物"
+      },
+      {
+        "group": "protected folder",
+        "filename": "材料样本.txt",
+        "expected": "KEEP",
+        "predicted": "KEEP",
+        "correct": true,
+        "baseline": "alice-submission/experiments"
+      },
+      {
+        "group": "protected folder",
+        "filename": "alice-lattice.txt",
+        "expected": "alice-submission/experiments",
+        "predicted": "alice-submission/experiments",
+        "correct": true,
+        "baseline": "alice-submission/experiments"
+      },
+      {
+        "group": "other root",
+        "filename": "mechanics homework.txt",
+        "expected": "物理",
+        "predicted": "物理",
+        "correct": true,
+        "baseline": "../other/物理"
+      },
+      {
+        "group": "other root",
+        "filename": "zircon note.txt",
+        "expected": "KEEP",
+        "predicted": "KEEP",
+        "correct": true,
+        "baseline": "../other/experiments"
+      },
+      {
+        "group": "project",
+        "filename": "AMC practice.txt",
+        "expected": "AMC数学竞赛",
+        "predicted": "AMC数学竞赛",
+        "correct": true,
+        "baseline": "AMC数学竞赛"
+      },
+      {
+        "group": "project",
+        "filename": "BIOX research.txt",
+        "expected": "BIOX生物研究",
+        "predicted": "BIOX生物研究",
+        "correct": true,
+        "baseline": "BIOX生物研究"
+      },
+      {
+        "group": "project",
+        "filename": "IEO practice.txt",
+        "expected": "IEO经济学竞赛",
+        "predicted": "IEO经济学竞赛",
+        "correct": true,
+        "baseline": "IEO经济学竞赛"
+      },
+      {
+        "group": "document intent",
+        "filename": "scan028.txt",
+        "expected": "合同与法律",
+        "predicted": "合同与法律",
+        "correct": true,
+        "baseline": "合同与法律"
+      },
+      {
+        "group": "document intent",
+        "filename": "scan041.txt",
+        "expected": "旅行",
+        "predicted": "旅行",
+        "correct": true,
+        "baseline": "旅行"
+      },
+      {
+        "group": "document intent",
+        "filename": "1001.txt",
+        "expected": "收据",
+        "predicted": "收据",
+        "correct": true,
+        "baseline": "收据"
+      },
+      {
+        "group": "document intent",
+        "filename": "doc22.txt",
+        "expected": "医疗",
+        "predicted": "医疗",
+        "correct": true,
+        "baseline": "医疗"
+      },
+      {
+        "group": "abstain",
+        "filename": "miscellaneous.txt",
+        "expected": "KEEP",
+        "predicted": "KEEP",
+        "correct": true,
+        "baseline": "KEEP"
+      },
+      {
+        "group": "abstain",
+        "filename": "untitled.txt",
+        "expected": "KEEP",
+        "predicted": "KEEP",
+        "correct": true,
+        "baseline": "KEEP"
+      },
+      {
+        "group": "abstain",
+        "filename": "report.txt",
+        "expected": "KEEP",
+        "predicted": "KEEP",
+        "correct": true,
+        "baseline": "KEEP"
+      },
+      {
+        "group": "polysemy",
+        "filename": "bank walk.txt",
+        "expected": "KEEP",
+        "predicted": "KEEP",
+        "correct": true,
+        "baseline": "KEEP"
+      },
+      {
+        "group": "polysemy",
+        "filename": "markup syntax.txt",
+        "expected": "代码",
+        "predicted": "KEEP",
+        "correct": false,
+        "baseline": "KEEP"
+      },
+      {
+        "group": "weak evidence",
+        "filename": "scan005.txt",
+        "expected": "旅行",
+        "predicted": "KEEP",
+        "correct": false,
+        "baseline": "KEEP"
+      },
+      {
+        "group": "weak evidence",
+        "filename": "document.txt",
+        "expected": "KEEP",
+        "predicted": "KEEP",
+        "correct": true,
+        "baseline": "KEEP"
+      }
+    ]
+  },
+  "native_review": {
+    "warm": {
+      "expected_destinations": {
+        "primer.txt": "Inbox",
+        "hw3.txt": "Archive/物理"
+      },
+      "baseline": {
+        "first_median_ms": 516.76475,
+        "all_median_ms": 516.76475,
+        "raw": [
+          {
+            "review_ms": [
+              797.922875
+            ],
+            "decisions": [
+              {
+                "file": "primer.txt",
+                "destination": "Inbox",
+                "filename": "primer.txt"
+              },
+              {
+                "file": "hw3.txt",
+                "destination": "Archive/物理",
+                "filename": "AP物理C_力学_作业3.txt"
+              }
+            ]
+          },
+          {
+            "decisions": [
+              {
+                "destination": "Inbox",
+                "filename": "primer.txt",
+                "file": "primer.txt"
+              },
+              {
+                "destination": "Archive/物理",
+                "file": "hw3.txt",
+                "filename": "AP物理C_力学_作业3.txt"
+              }
+            ],
+            "review_ms": [
+              516.76475
+            ]
+          },
+          {
+            "decisions": [
+              {
+                "file": "primer.txt",
+                "destination": "Inbox",
+                "filename": "primer.txt"
+              },
+              {
+                "file": "hw3.txt",
+                "filename": "AP物理C_力学_作业3.txt",
+                "destination": "Archive/物理"
+              }
+            ],
+            "review_ms": [
+              400.117542
+            ]
+          },
+          {
+            "decisions": [
+              {
+                "destination": "Inbox",
+                "filename": "primer.txt",
+                "file": "primer.txt"
+              },
+              {
+                "filename": "AP物理C_力学_作业3.txt",
+                "file": "hw3.txt",
+                "destination": "Archive/物理"
+              }
+            ],
+            "review_ms": [
+              426.734959
+            ]
+          },
+          {
+            "review_ms": [
+              1020.893333
+            ],
+            "decisions": [
+              {
+                "destination": "Inbox",
+                "file": "primer.txt",
+                "filename": "primer.txt"
+              },
+              {
+                "destination": "Archive/物理",
+                "filename": "AP物理C_力学_作业3.txt",
+                "file": "hw3.txt"
+              }
+            ]
+          },
+          {
+            "decisions": [
+              {
+                "destination": "Inbox",
+                "file": "primer.txt",
+                "filename": "primer.txt"
+              },
+              {
+                "destination": "Archive/物理",
+                "filename": "AP物理C_力学_作业3.txt",
+                "file": "hw3.txt"
+              }
+            ],
+            "review_ms": [
+              465.586666
+            ]
+          },
+          {
+            "decisions": [
+              {
+                "file": "primer.txt",
+                "destination": "Inbox",
+                "filename": "primer.txt"
+              },
+              {
+                "destination": "Archive/物理",
+                "filename": "AP物理C_力学_作业3.txt",
+                "file": "hw3.txt"
+              }
+            ],
+            "review_ms": [
+              616.311166
+            ]
+          }
+        ],
+        "correct_counts": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ]
+      },
+      "candidate": {
+        "first_median_ms": 403.362833,
+        "all_median_ms": 403.362833,
+        "raw": [
+          {
+            "review_ms": [
+              403.362833
+            ],
+            "decisions": [
+              {
+                "destination": "Inbox",
+                "file": "primer.txt",
+                "filename": "primer.txt"
+              },
+              {
+                "destination": "Archive/物理",
+                "file": "hw3.txt",
+                "filename": "AP物理C_力学_作业3.txt"
+              }
+            ]
+          },
+          {
+            "review_ms": [
+              407.123292
+            ],
+            "decisions": [
+              {
+                "filename": "primer.txt",
+                "file": "primer.txt",
+                "destination": "Inbox"
+              },
+              {
+                "destination": "Archive/物理",
+                "file": "hw3.txt",
+                "filename": "AP物理C_力学_作业3.txt"
+              }
+            ]
+          },
+          {
+            "review_ms": [
+              364.239833
+            ],
+            "decisions": [
+              {
+                "filename": "primer.txt",
+                "file": "primer.txt",
+                "destination": "Inbox"
+              },
+              {
+                "file": "hw3.txt",
+                "destination": "Archive/物理",
+                "filename": "AP物理C_力学_作业3.txt"
+              }
+            ]
+          },
+          {
+            "decisions": [
+              {
+                "file": "primer.txt",
+                "destination": "Inbox",
+                "filename": "primer.txt"
+              },
+              {
+                "destination": "Archive/物理",
+                "file": "hw3.txt",
+                "filename": "AP物理C_力学_作业3.txt"
+              }
+            ],
+            "review_ms": [
+              349.442459
+            ]
+          },
+          {
+            "review_ms": [
+              509.011916
+            ],
+            "decisions": [
+              {
+                "destination": "Inbox",
+                "filename": "primer.txt",
+                "file": "primer.txt"
+              },
+              {
+                "destination": "Archive/物理",
+                "filename": "AP物理C_力学_作业3.txt",
+                "file": "hw3.txt"
+              }
+            ]
+          },
+          {
+            "review_ms": [
+              513.912084
+            ],
+            "decisions": [
+              {
+                "destination": "Inbox",
+                "filename": "primer.txt",
+                "file": "primer.txt"
+              },
+              {
+                "destination": "Archive/物理",
+                "filename": "AP物理C_力学_作业3.txt",
+                "file": "hw3.txt"
+              }
+            ]
+          },
+          {
+            "review_ms": [
+              363.080791
+            ],
+            "decisions": [
+              {
+                "destination": "Inbox",
+                "file": "primer.txt",
+                "filename": "primer.txt"
+              },
+              {
+                "file": "hw3.txt",
+                "destination": "Archive/物理",
+                "filename": "AP物理C_力学_作业3.txt"
+              }
+            ]
+          }
+        ],
+        "correct_counts": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ]
+      },
+      "matching_decisions": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    "cold": {
+      "expected_destinations": {
+        "hw3.txt": "Archive/物理",
+        "page-c.pdf": "Archive/经济学",
+        "scan004.pdf": "Archive/医疗",
+        "form007.docx": "Archive/合同与法律"
+      },
+      "baseline": {
+        "first_median_ms": 1134.559375,
+        "all_median_ms": 1928.364375,
+        "raw": [
+          {
+            "review_ms": [
+              1069.889209,
+              1128.942584,
+              1485.422584,
+              1569.923125
+            ],
+            "decisions": [
+              {
+                "filename": "form007.docx",
+                "file": "form007.docx",
+                "destination": "Archive/合同与法律"
+              },
+              {
+                "filename": "医疗报告.pdf",
+                "file": "scan004.pdf",
+                "destination": "Archive/医疗"
+              },
+              {
+                "filename": "page-c.pdf",
+                "file": "page-c.pdf",
+                "destination": "Archive/IEO经济学竞赛"
+              },
+              {
+                "filename": "AP物理C_作业3.txt",
+                "file": "hw3.txt",
+                "destination": "Archive/物理"
+              }
+            ]
+          },
+          {
+            "decisions": [
+              {
+                "file": "form007.docx",
+                "destination": "Archive/合同与法律",
+                "filename": "form007.docx"
+              },
+              {
+                "file": "scan004.pdf",
+                "destination": "Archive/医疗",
+                "filename": "医疗报告.pdf"
+              },
+              {
+                "file": "page-c.pdf",
+                "filename": "page-c.pdf",
+                "destination": "Archive/IEO经济学竞赛"
+              },
+              {
+                "filename": "AP物理C_作业3.txt",
+                "file": "hw3.txt",
+                "destination": "Archive/物理"
+              }
+            ],
+            "review_ms": [
+              903.351,
+              961.538792,
+              1299.030167,
+              1382.030167
+            ]
+          },
+          {
+            "decisions": [
+              {
+                "filename": "form007.docx",
+                "destination": "Archive/合同与法律",
+                "file": "form007.docx"
+              },
+              {
+                "destination": "Archive/医疗",
+                "file": "scan004.pdf",
+                "filename": "医疗报告.pdf"
+              },
+              {
+                "file": "page-c.pdf",
+                "destination": "Archive/IEO经济学竞赛",
+                "filename": "page-c.pdf"
+              },
+              {
+                "destination": "Archive/物理",
+                "file": "hw3.txt",
+                "filename": "AP物理C_作业3.txt"
+              }
+            ],
+            "review_ms": [
+              1134.559375,
+              1234.054416,
+              1801.941291,
+              1928.364375
+            ]
+          },
+          {
+            "review_ms": [
+              1201.237333,
+              1309.421542,
+              1894.09075,
+              2010.365333
+            ],
+            "decisions": [
+              {
+                "file": "form007.docx",
+                "destination": "Archive/合同与法律",
+                "filename": "form007.docx"
+              },
+              {
+                "destination": "Archive/医疗",
+                "filename": "医疗报告.pdf",
+                "file": "scan004.pdf"
+              },
+              {
+                "file": "page-c.pdf",
+                "filename": "page-c.pdf",
+                "destination": "Archive/IEO经济学竞赛"
+              },
+              {
+                "file": "hw3.txt",
+                "destination": "Archive/物理",
+                "filename": "AP物理C_作业3.txt"
+              }
+            ]
+          },
+          {
+            "decisions": [
+              {
+                "destination": "Archive/合同与法律",
+                "file": "form007.docx",
+                "filename": "form007.docx"
+              },
+              {
+                "destination": "Archive/医疗",
+                "filename": "医疗报告.pdf",
+                "file": "scan004.pdf"
+              },
+              {
+                "filename": "page-c.pdf",
+                "file": "page-c.pdf",
+                "destination": "Archive/IEO经济学竞赛"
+              },
+              {
+                "destination": "Archive/物理",
+                "filename": "AP物理C_作业3.txt",
+                "file": "hw3.txt"
+              }
+            ],
+            "review_ms": [
+              1043.777,
+              1101.847291,
+              1460.401291,
+              1549.295666
+            ]
+          },
+          {
+            "review_ms": [
+              1406.734875,
+              1492.57475,
+              1898.131708,
+              1981.845125
+            ],
+            "decisions": [
+              {
+                "file": "form007.docx",
+                "destination": "Archive/合同与法律",
+                "filename": "form007.docx"
+              },
+              {
+                "file": "scan004.pdf",
+                "destination": "Archive/医疗",
+                "filename": "医疗报告.pdf"
+              },
+              {
+                "file": "page-c.pdf",
+                "destination": "Archive/IEO经济学竞赛",
+                "filename": "page-c.pdf"
+              },
+              {
+                "file": "hw3.txt",
+                "destination": "Archive/物理",
+                "filename": "AP物理C_作业3.txt"
+              }
+            ]
+          },
+          {
+            "decisions": [
+              {
+                "file": "form007.docx",
+                "filename": "form007.docx",
+                "destination": "Archive/合同与法律"
+              },
+              {
+                "file": "scan004.pdf",
+                "destination": "Archive/医疗",
+                "filename": "医疗报告.pdf"
+              },
+              {
+                "destination": "Archive/IEO经济学竞赛",
+                "filename": "page-c.pdf",
+                "file": "page-c.pdf"
+              },
+              {
+                "destination": "Archive/物理",
+                "file": "hw3.txt",
+                "filename": "AP物理C_作业3.txt"
+              }
+            ],
+            "review_ms": [
+              1378.088125,
+              1478.197875,
+              2062.87075,
+              2188.231167
+            ]
+          }
+        ],
+        "correct_counts": [
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3
+        ]
+      },
+      "candidate": {
+        "first_median_ms": 1018.893167,
+        "all_median_ms": 1375.002417,
+        "raw": [
+          {
+            "review_ms": [
+              800.3355,
+              817.212292,
+              1085.293584,
+              1104.613584
+            ],
+            "decisions": [
+              {
+                "destination": "Archive/合同与法律",
+                "file": "form007.docx",
+                "filename": "form007.docx"
+              },
+              {
+                "destination": "Archive/医疗",
+                "file": "scan004.pdf",
+                "filename": "医疗报告.pdf"
+              },
+              {
+                "destination": "Archive/经济学",
+                "filename": "page-c.pdf",
+                "file": "page-c.pdf"
+              },
+              {
+                "destination": "Archive/物理",
+                "filename": "AP物理C_作业3.txt",
+                "file": "hw3.txt"
+              }
+            ]
+          },
+          {
+            "review_ms": [
+              1014.108,
+              1031.283542,
+              1339.575792,
+              1363.472167
+            ],
+            "decisions": [
+              {
+                "destination": "Archive/合同与法律",
+                "filename": "form007.docx",
+                "file": "form007.docx"
+              },
+              {
+                "destination": "Archive/医疗",
+                "filename": "医疗报告.pdf",
+                "file": "scan004.pdf"
+              },
+              {
+                "file": "page-c.pdf",
+                "destination": "Archive/经济学",
+                "filename": "page-c.pdf"
+              },
+              {
+                "file": "hw3.txt",
+                "destination": "Archive/物理",
+                "filename": "AP物理C_作业3.txt"
+              }
+            ]
+          },
+          {
+            "review_ms": [
+              1035.419708,
+              1053.650458,
+              1352.238083,
+              1375.002417
+            ],
+            "decisions": [
+              {
+                "file": "form007.docx",
+                "destination": "Archive/合同与法律",
+                "filename": "form007.docx"
+              },
+              {
+                "file": "scan004.pdf",
+                "destination": "Archive/医疗",
+                "filename": "医疗报告.pdf"
+              },
+              {
+                "file": "page-c.pdf",
+                "destination": "Archive/经济学",
+                "filename": "page-c.pdf"
+              },
+              {
+                "file": "hw3.txt",
+                "destination": "Archive/物理",
+                "filename": "AP物理C_作业3.txt"
+              }
+            ]
+          },
+          {
+            "review_ms": [
+              1052.536167,
+              1075.233375,
+              1446.944209,
+              1477.809625
+            ],
+            "decisions": [
+              {
+                "filename": "form007.docx",
+                "file": "form007.docx",
+                "destination": "Archive/合同与法律"
+              },
+              {
+                "destination": "Archive/医疗",
+                "file": "scan004.pdf",
+                "filename": "医疗报告.pdf"
+              },
+              {
+                "file": "page-c.pdf",
+                "destination": "Archive/经济学",
+                "filename": "page-c.pdf"
+              },
+              {
+                "destination": "Archive/物理",
+                "file": "hw3.txt",
+                "filename": "AP物理C_作业3.txt"
+              }
+            ]
+          },
+          {
+            "decisions": [
+              {
+                "file": "form007.docx",
+                "filename": "form007.docx",
+                "destination": "Archive/合同与法律"
+              },
+              {
+                "filename": "医疗报告.pdf",
+                "destination": "Archive/医疗",
+                "file": "scan004.pdf"
+              },
+              {
+                "file": "page-c.pdf",
+                "filename": "page-c.pdf",
+                "destination": "Archive/经济学"
+              },
+              {
+                "filename": "AP物理C_作业3.txt",
+                "file": "hw3.txt",
+                "destination": "Archive/物理"
+              }
+            ],
+            "review_ms": [
+              812.329208,
+              830.122708,
+              1217.644625,
+              1260.483291
+            ]
+          },
+          {
+            "decisions": [
+              {
+                "file": "form007.docx",
+                "filename": "form007.docx",
+                "destination": "Archive/合同与法律"
+              },
+              {
+                "file": "scan004.pdf",
+                "filename": "医疗报告.pdf",
+                "destination": "Archive/医疗"
+              },
+              {
+                "destination": "Archive/经济学",
+                "filename": "page-c.pdf",
+                "file": "page-c.pdf"
+              },
+              {
+                "file": "hw3.txt",
+                "filename": "AP物理C_作业3.txt",
+                "destination": "Archive/物理"
+              }
+            ],
+            "review_ms": [
+              1509.710041,
+              1544.66925,
+              1974.67175,
+              2003.842958
+            ]
+          },
+          {
+            "review_ms": [
+              1018.893167,
+              1036.797417,
+              1411.304667,
+              1434.9085
+            ],
+            "decisions": [
+              {
+                "file": "form007.docx",
+                "filename": "form007.docx",
+                "destination": "Archive/合同与法律"
+              },
+              {
+                "destination": "Archive/医疗",
+                "file": "scan004.pdf",
+                "filename": "医疗报告.pdf"
+              },
+              {
+                "filename": "page-c.pdf",
+                "file": "page-c.pdf",
+                "destination": "Archive/经济学"
+              },
+              {
+                "filename": "AP物理C_作业3.txt",
+                "destination": "Archive/物理",
+                "file": "hw3.txt"
+              }
+            ]
+          }
+        ],
+        "correct_counts": [
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4
+        ]
+      },
+      "matching_decisions": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ]
+    }
+  },
+  "portable_timing": {
+    "baseline": "v1.2.0-preview.10",
+    "rounds": 11,
+    "large_mb": 400,
+    "platform": "macOS-26.5.1-arm64-arm-64bit-Mach-O",
+    "python": "3.13.14 (v3.13.14:fd17997c386, Jun 10 2026, 08:55:00) [Clang 21.0.0 (clang-2100.1.1.101)]",
+    "results": {
+      "ordinary": {
+        "baseline": {
+          "p50_ms": 7.601375,
+          "p95_ms": 11.738542,
+          "median_peak_process_mib": 34.0625,
+          "samples_ms": [
+            6.626334,
+            6.6675,
+            7.533375,
+            8.171125,
+            10.018125,
+            7.593291,
+            11.738542,
+            9.710583,
+            7.601375,
+            7.629167,
+            6.712
+          ],
+          "text_bytes": 120,
+          "source_extractions": 2
+        },
+        "candidate": {
+          "p50_ms": 6.288167,
+          "p95_ms": 8.679459,
+          "median_peak_process_mib": 34.53125,
+          "samples_ms": [
+            5.460292,
+            5.394375,
+            6.288167,
+            6.464709,
+            6.270833,
+            5.515625,
+            8.679459,
+            6.504542,
+            6.430667,
+            6.333042,
+            5.538209
+          ],
+          "text_bytes": 60,
+          "source_extractions": 1
+        },
+        "p50_speedup": 1.2088379650222394,
+        "paired_bootstrap_speedup_95": [
+          1.1820507888217506,
+          1.533320480110506
+        ]
+      },
+      "batch": {
+        "baseline": {
+          "p50_ms": 835.558375,
+          "p95_ms": 1649.187042,
+          "median_peak_process_mib": 34.71875,
+          "samples_ms": [
+            694.7385,
+            972.788542,
+            695.464208,
+            443.696042,
+            369.358791,
+            691.803416,
+            835.558375,
+            993.786209,
+            1649.187042,
+            1476.323792,
+            949.301208
+          ],
+          "text_bytes": 824,
+          "source_extractions": 20
+        },
+        "candidate": {
+          "p50_ms": 23.69025,
+          "p95_ms": 42.200209,
+          "median_peak_process_mib": 34.75,
+          "samples_ms": [
+            23.69025,
+            21.391416,
+            21.570042,
+            11.179084,
+            11.888084,
+            11.70275,
+            29.546917,
+            34.209833,
+            42.200209,
+            35.393167,
+            34.245625
+          ],
+          "text_bytes": 412,
+          "source_extractions": 10
+        },
+        "p50_speedup": 35.27013750382541,
+        "paired_bootstrap_speedup_95": [
+          27.720364513715257,
+          58.19301209513661
+        ]
+      },
+      "large": {
+        "baseline": {
+          "p50_ms": 459.006708,
+          "p95_ms": 1129.05275,
+          "median_peak_process_mib": 423.140625,
+          "samples_ms": [
+            813.851625,
+            279.265542,
+            459.006708,
+            738.837959,
+            492.767,
+            451.343542,
+            280.695333,
+            240.242584,
+            314.306625,
+            1129.05275,
+            1079.71375
+          ],
+          "text_bytes": 800000000,
+          "source_extractions": 2
+        },
+        "candidate": {
+          "p50_ms": 19.09625,
+          "p95_ms": 29.553208,
+          "median_peak_process_mib": 42.46875,
+          "samples_ms": [
+            15.480416,
+            15.658792,
+            20.400125,
+            22.773667,
+            15.721834,
+            19.09625,
+            15.574625,
+            16.613125,
+            29.553208,
+            25.547334,
+            23.610625
+          ],
+          "text_bytes": 4000000,
+          "source_extractions": 1
+        },
+        "p50_speedup": 24.036484021732015,
+        "paired_bootstrap_speedup_95": [
+          15.407093093792318,
+          45.72999444106202
+        ]
+      }
+    }
+  }
+}

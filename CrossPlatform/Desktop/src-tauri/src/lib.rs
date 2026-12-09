@@ -58,6 +58,11 @@ async fn engine_json(app: &AppHandle, arguments: Vec<String>) -> Result<Value, S
 
     if !output.status.success() {
         let message = String::from_utf8_lossy(&output.stderr).trim().to_owned();
+        if let Ok(error) = serde_json::from_str::<Value>(&message) {
+            if let Some(reason) = error.get("error").and_then(Value::as_str) {
+                return Err(reason.to_owned());
+            }
+        }
         return Err(if message.is_empty() { "SavePilot engine failed".into() } else { message });
     }
     serde_json::from_slice(&output.stdout).map_err(|error| format!("Invalid engine response: {error}"))
@@ -96,18 +101,19 @@ async fn confirm_suggestion(
     destination: String,
     name: String,
     revision: String,
+    expected_action: Option<String>,
 ) -> Result<Value, String> {
-    engine_json(
-        &app,
-        vec![
-            "confirm".into(),
-            "--source".into(), source,
-            "--destination".into(), destination,
-            "--name".into(), name,
-            "--revision".into(), revision,
-        ],
-    )
-    .await
+    let mut args = vec![
+        "confirm".into(),
+        "--source".into(), source,
+        "--destination".into(), destination,
+        "--name".into(), name,
+        "--revision".into(), revision,
+    ];
+    if let Some(action) = expected_action {
+        args.extend(["--expected-action".into(), action]);
+    }
+    engine_json(&app, args).await
 }
 
 #[tauri::command]

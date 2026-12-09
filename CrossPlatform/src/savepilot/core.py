@@ -779,14 +779,32 @@ def collision_safe_destination(folder: Path, name: str) -> Path:
     return candidate
 
 
-def confirm_move(suggestion: Suggestion, destination: Path | None = None, file_name: str | None = None) -> Path:
+def plan_move(suggestion: Suggestion, destination: Path | None = None, file_name: str | None = None,
+              expected_action: str | None = None) -> tuple[Path, Path]:
+    """Resolve the requested name and directory and verify the confirmed operation without writing."""
     source = Path(suggestion.source).resolve()
     folder = (destination or Path(suggestion.destination)).expanduser().resolve()
-    folder.mkdir(parents=True, exist_ok=True)
     name = Path(file_name or suggestion.proposed_file_name).name
     if source.suffix and Path(name).suffix.casefold() != source.suffix.casefold():
         name = f"{Path(name).stem}{source.suffix}"
     requested = folder / name
-    if source == requested: return source
-    target = collision_safe_destination(folder, name)
+    if expected_action:
+        move = source.parent != requested.parent
+        rename = os.path.normcase(source.name) != os.path.normcase(requested.name)
+        action, label = {
+            (False, False): ("keep", "保留原位和原名"), (False, True): ("rename", "在原目录改名"),
+            (True, False): ("move", "移动"), (True, True): ("move-and-rename", "移动并改名"),
+        }[move, rename]
+        if expected_action != "organize" and action != expected_action:
+            raise ValueError(f"文件仍在原位。实际操作为「{label}」，目标为「{requested}」。请核对并编辑目标文件夹或文件名后再确认。")
+    return source, requested
+
+
+def confirm_move(suggestion: Suggestion, destination: Path | None = None, file_name: str | None = None,
+                 expected_action: str | None = None) -> Path:
+    source, requested = plan_move(suggestion, destination, file_name, expected_action)
+    if requested == source:
+        return source
+    requested.parent.mkdir(parents=True, exist_ok=True)
+    target = collision_safe_destination(requested.parent, requested.name)
     return Path(shutil.move(str(source), str(target)))

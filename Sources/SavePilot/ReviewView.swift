@@ -7,7 +7,7 @@ struct ReviewView: View {
     var body: some View {
         NavigationSplitView {
             List(selection: $model.selectedSuggestionID) {
-                Section("等待确认 · \(model.suggestions.count)") {
+                Section("待审核（\(model.suggestions.count)）") {
                     ForEach(model.suggestions) { suggestion in
                         SuggestionRow(suggestion: suggestion)
                             .tag(suggestion.id)
@@ -17,20 +17,30 @@ struct ReviewView: View {
                 if !model.moveHistory.isEmpty {
                     Section("最近移动") {
                         ForEach(model.moveHistory.prefix(10)) { record in
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(URL(fileURLWithPath: record.destinationPath).lastPathComponent)
-                                    .lineLimit(1)
-                                Text(URL(fileURLWithPath: record.destinationPath).deletingLastPathComponent().path)
-                                    .font(.caption)
+                            let destination = URL(fileURLWithPath: record.destinationPath)
+                            HStack(spacing: 10) {
+                                Image(systemName: "clock.arrow.circlepath")
                                     .foregroundStyle(.secondary)
-                                    .lineLimit(1)
+                                    .frame(width: 26)
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(destination.lastPathComponent)
+                                        .lineLimit(1)
+                                        .truncationMode(.middle)
+                                    Text(destination.deletingLastPathComponent().lastPathComponent)
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(1)
+                                }
                             }
+                            .padding(.vertical, 3)
+                            .help(destination.path)
                         }
                     }
                 }
             }
             .navigationTitle("SavePilot")
-            .frame(minWidth: 250)
+            .listStyle(.sidebar)
+            .navigationSplitViewColumnWidth(min: 200, ideal: 244, max: 320)
         } detail: {
             if let suggestion = selectedSuggestion {
                 SuggestionDetail(suggestion: suggestion)
@@ -234,37 +244,56 @@ private struct PreSaveHintView: View {
     }
 }
 
+private struct ReviewFileIcon: View {
+    let source: URL
+    var large = false
+
+    private var style: (symbol: String, color: Color) {
+        if source.hasDirectoryPath || (try? source.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true {
+            return ("folder", .blue)
+        }
+        switch source.pathExtension.lowercased() {
+        case "pdf": return ("doc.richtext", .red)
+        case "png", "jpg", "jpeg", "heic", "webp": return ("photo", .purple)
+        case "zip", "rar", "7z", "tar", "gz": return ("archivebox", .brown)
+        case "xlsx", "xls", "csv", "numbers": return ("tablecells", .green)
+        case "md", "txt", "rtf": return ("text.alignleft", .teal)
+        default: return ("doc.text", .blue)
+        }
+    }
+
+    var body: some View {
+        let type = style
+        Image(systemName: type.symbol)
+            .font(.system(size: large ? 24 : 14, weight: .medium))
+            .foregroundStyle(type.color)
+            .frame(width: large ? 52 : 28, height: large ? 56 : 30)
+            .background(type.color.opacity(0.10), in: RoundedRectangle(cornerRadius: large ? 12 : 6))
+            .accessibilityHidden(true)
+    }
+}
+
 private struct SuggestionRow: View {
     let suggestion: FileSuggestion
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: iconName)
-                .foregroundStyle(.tint)
-                .frame(width: 24)
-            VStack(alignment: .leading, spacing: 3) {
+            ReviewFileIcon(source: suggestion.source)
+            VStack(alignment: .leading, spacing: 4) {
                 Text(suggestion.source.lastPathComponent)
+                    .font(.body.weight(.medium))
                     .lineLimit(1)
+                    .truncationMode(.middle)
                 Text(suggestion.reviewSummary)
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
             }
         }
-        .padding(.vertical, 3)
-    }
-
-    private var iconName: String {
-        if isDirectory { return "folder" }
-        switch suggestion.source.pathExtension.lowercased() {
-        case "pdf": return "doc.richtext"
-        case "png", "jpg", "jpeg", "heic": return "photo"
-        case "zip", "rar", "7z": return "archivebox"
-        default: return "doc"
-        }
-    }
-
-    private var isDirectory: Bool {
-        (try? suggestion.source.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
+        .padding(.vertical, 5)
+        .accessibilityElement(children: .combine)
+        .help("\(suggestion.source.lastPathComponent) · \(suggestion.reviewSummary)")
     }
 }
 
@@ -273,6 +302,7 @@ private struct SuggestionDetail: View {
     let suggestion: FileSuggestion
     @State private var editedPath: String
     @State private var editedFileName: String
+    @State private var editingPlan = false
     @State private var displayedPathSuggestions: [String] = []
     @State private var pathSearchTask: Task<Void, Never>?
     @FocusState private var pathFieldFocused: Bool
@@ -284,180 +314,271 @@ private struct SuggestionDetail: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                HStack(alignment: .top) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(suggestion.source.lastPathComponent)
-                            .font(.title2.bold())
-                            .lineLimit(2)
-                            .truncationMode(.middle)
-                            .textSelection(.enabled)
-                        Text("来源目录")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        Text(suggestion.source.deletingLastPathComponent().path)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(2)
-                            .truncationMode(.middle)
+        let displayed = editedChoice
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 26) {
+                    fileHeader
+                    plan
+                    VStack(alignment: .leading, spacing: 9) {
+                        Text("文件摘要")
+                            .font(.headline)
+                            .accessibilityAddTraits(.isHeader)
+                        Text(suggestion.summary.isEmpty ? "没有可显示的摘要" : suggestion.summary)
+                            .foregroundStyle(suggestion.summary.isEmpty ? Color.secondary : .primary)
+                            .lineSpacing(4)
+                            .fixedSize(horizontal: false, vertical: true)
                             .textSelection(.enabled)
                     }
-                    Spacer()
-                    if suggestion.reviewAction.moves,
-                       editedSuggestion?.finalDestinationFolder.standardizedFileURL.path == suggestion.finalDestinationFolder.standardizedFileURL.path {
-                        ConfidenceBadge(value: suggestion.confidence)
-                    }
+                    evidence
                 }
-
-                GroupBox("位置建议") {
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack {
-                            Image(systemName: suggestion.createsFolder ? "folder.badge.plus" : "folder")
-                                .font(.title2)
-                                .foregroundStyle(.blue)
-                            Text(suggestion.reviewAction.moves ? suggestion.finalDestinationFolder.path : "保留在来源目录")
-                                .font(.headline)
-                                .lineLimit(2)
-                                .truncationMode(.middle)
-                                .textSelection(.enabled)
-                            Spacer()
-                            if suggestion.createsFolder {
-                                Text("将新建")
-                                    .font(.caption.bold())
-                                    .padding(.horizontal, 8)
-                                    .padding(.vertical, 4)
-                                    .background(.blue.opacity(0.12), in: Capsule())
-                            }
-                        }
-                        DisclosureGroup("推荐依据") {
-                            Text(suggestion.reason)
-                                .font(.callout)
-                                .foregroundStyle(.secondary)
-                                .padding(.top, 4)
-                        }
-                        if let prerequisite = editedRelocationPrerequisite {
-                            Label(
-                                "请先在左侧确认或拒绝“\(prerequisite.source.lastPathComponent)”的文件夹迁移建议",
-                                systemImage: "arrow.triangle.branch"
-                            )
-                            .font(.caption.bold())
-                            .foregroundStyle(.orange)
-                        }
-                        Divider()
-                        Text("直接修改目标路径")
-                            .font(.caption.bold())
-                        TextField("~/Documents/目标文件夹", text: $editedPath)
-                            .textFieldStyle(.roundedBorder)
-                            .font(.system(.body, design: .monospaced))
-                            .focused($pathFieldFocused)
-                            .onSubmit { confirmCurrentChoice() }
-                            .onChange(of: editedPath) { _, value in schedulePathSearch(value) }
-                            .onChange(of: pathFieldFocused) { _, focused in
-                                if focused { schedulePathSearch(editedPath) }
-                                else {
-                                    pathSearchTask?.cancel()
-                                    displayedPathSuggestions = []
-                                }
-                            }
-                        if pathFieldFocused, !displayedPathSuggestions.isEmpty {
-                            VStack(spacing: 0) {
-                                ForEach(displayedPathSuggestions, id: \.self) { path in
-                                    Button {
-                                        editedPath = path
-                                        displayedPathSuggestions = []
-                                        pathFieldFocused = false
-                                    } label: {
-                                        HStack(spacing: 9) {
-                                            Image(systemName: "folder")
-                                                .foregroundStyle(.blue)
-                                            Text(path)
-                                                .font(.system(.caption, design: .monospaced))
-                                                .lineLimit(1)
-                                                .truncationMode(.middle)
-                                            Spacer(minLength: 0)
-                                        }
-                                        .contentShape(Rectangle())
-                                        .padding(.horizontal, 10)
-                                        .padding(.vertical, 8)
-                                    }
-                                    .buttonStyle(.plain)
-                                    if path != displayedPathSuggestions.last { Divider() }
-                                }
-                            }
-                            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
-                            .overlay(RoundedRectangle(cornerRadius: 8).stroke(.quaternary))
-                        }
-                        HStack {
-                            Label(
-                                pathStatus,
-                                systemImage: editedFolderExists ? "folder.fill" : "folder.badge.plus"
-                            )
-                            .font(.caption)
-                            .foregroundStyle(editedPathIsValid ? Color.secondary : Color.red)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(8)
-                }
-
-                GroupBox("识别到的内容") {
-                    Text(suggestion.summary.isEmpty ? "没有可显示的摘要" : suggestion.summary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .textSelection(.enabled)
-                        .padding(8)
-                }
-
-                GroupBox(isDirectory ? "确认后的文件夹名称" : "确认后的文件名") {
-                    VStack(alignment: .leading, spacing: 10) {
-                        TextField(suggestion.source.lastPathComponent, text: $editedFileName)
-                            .textFieldStyle(.roundedBorder)
-                            .font(.system(.body, design: .monospaced))
-                        HStack {
-                            let effectiveName = suggestion.normalizedFileName(editedFileName)
-                            if effectiveName != suggestion.source.lastPathComponent {
-                                Label("确认后使用“\(effectiveName)”", systemImage: "pencil.and.outline")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            } else {
-                                Label(isDirectory ? "保持原文件夹名称" : "保持原文件名", systemImage: isDirectory ? "folder" : "doc")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            Button("使用原名") { editedFileName = suggestion.source.lastPathComponent }
-                        }
-                        Text(isDirectory ? "改名或移动会作用于整个文件夹。" : "改名时保留原扩展名。")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    .padding(8)
-                }
-
-                HStack {
-                    Button("在 Finder 中查看") { model.reveal(suggestion.source) }
-                    Spacer()
-                    if suggestion.reviewAction != .keep {
-                        Button("拒绝建议") { model.dismiss(suggestion) }
-                            .help("保留当前位置与名称，并记录对这条建议的反馈")
-                    }
-                    Button("选择位置并确认…") { model.chooseAndConfirm(suggestion, fileName: editedFileName) }
-                    Button(editedAction?.confirmationLabel ?? "确认") {
-                        confirmCurrentChoice()
-                    }
-                        .buttonStyle(.borderedProminent)
-                        .keyboardShortcut(.defaultAction)
-                        .disabled(!canConfirmCurrentChoice)
-                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(28)
             }
-            .padding(28)
+            Divider()
+            actionBar(for: displayed)
         }
+        .background(Color(nsColor: .textBackgroundColor))
         .onChange(of: suggestion.finalDestinationFolder.path) { old, new in
             if editedPath == old { editedPath = new }
         }
         .onChange(of: suggestion.proposedFileName) { old, new in
             if editedFileName == old { editedFileName = new }
         }
+        .onSubmit { confirmCurrentChoice(expecting: displayed) }
         .onDisappear { pathSearchTask?.cancel() }
+    }
+
+    private var fileHeader: some View {
+        HStack(alignment: .center, spacing: 14) {
+            ReviewFileIcon(source: suggestion.source, large: true)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(suggestion.source.lastPathComponent)
+                    .font(.system(size: 23, weight: .semibold))
+                    .accessibilityAddTraits(.isHeader)
+                    .lineLimit(2)
+                    .truncationMode(.middle)
+                    .textSelection(.enabled)
+                let sourceFolder = suggestion.source.deletingLastPathComponent().path
+                HStack(alignment: .firstTextBaseline, spacing: 7) {
+                    Text("来源目录")
+                        .fixedSize()
+                    Text(displayPath(sourceFolder))
+                        .truncationMode(.middle)
+                        .lineLimit(2)
+                        .help(sourceFolder)
+                        .textSelection(.enabled)
+                }
+                .font(.callout)
+                .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var plan: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("整理方案")
+                    .font(.headline)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer()
+                Button {
+                    if editingPlan { pathFieldFocused = false }
+                    editingPlan.toggle()
+                } label: {
+                    Label(editingPlan ? "收起编辑" : "编辑方案", systemImage: editingPlan ? "chevron.up" : "pencil")
+                }
+                .buttonStyle(.borderless)
+                .keyboardShortcut("e", modifiers: .command)
+                .help("编辑目标目录和名称（⌘E）")
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                if editingPlan {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("目标目录").font(.subheadline.weight(.semibold))
+                        pathEditor
+                        Text(pathStatus)
+                            .font(.caption)
+                            .foregroundStyle(pathIsUsable ? Color.secondary : .red)
+                    }
+                    .padding(14)
+                    Divider()
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Text(isDirectory ? "文件夹名称" : "文件名")
+                                .font(.subheadline.weight(.semibold))
+                            Spacer()
+                            Button("使用原名") { editedFileName = suggestion.source.lastPathComponent }
+                                .buttonStyle(.borderless)
+                                .disabled(editedFileName == suggestion.source.lastPathComponent)
+                        }
+                        TextField(isDirectory ? "文件夹名称" : "文件名", text: $editedFileName)
+                            .textFieldStyle(.roundedBorder)
+                        if nameIsEmpty {
+                            Text("请输入名称").font(.caption).foregroundStyle(.red)
+                        } else {
+                            let name = suggestion.normalizedFileName(editedFileName)
+                            Text(name != editedFileName ? "确认后使用“\(name)”" : isDirectory ? "变更将应用于整个文件夹。" : "改名时保留原扩展名。")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .padding(14)
+                } else {
+                    HStack(alignment: .top, spacing: 12) {
+                        Image(systemName: "folder")
+                            .foregroundStyle(Color.accentColor)
+                            .font(.system(size: 18, weight: .medium))
+                            .frame(width: 23)
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text("目标目录")
+                                .font(.caption.weight(.medium))
+                                .foregroundStyle(.secondary)
+                            Text(destinationTitle)
+                                .font(.title3.weight(.semibold))
+                                .lineLimit(2)
+                                .truncationMode(.middle)
+                                .textSelection(.enabled)
+                            if editedAction?.moves == true {
+                                Text(displayPath(reviewFolder.path))
+                                    .font(.callout)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(2)
+                                    .truncationMode(.middle)
+                                    .help(reviewFolder.path)
+                                    .textSelection(.enabled)
+                                Text(pathStatus)
+                                    .font(.caption)
+                                    .foregroundStyle(pathIsUsable ? Color.secondary : .red)
+                            } else if !pathIsUsable {
+                                Text(pathStatus).font(.caption).foregroundStyle(.red)
+                            }
+                        }
+                    }
+                    .padding(14)
+                    Divider()
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        Text(isDirectory ? "文件夹名称" : "文件名")
+                            .foregroundStyle(.secondary)
+                            .fixedSize()
+                        Text(nameIsEmpty ? "需要输入名称" : suggestion.normalizedFileName(editedFileName))
+                            .foregroundStyle(nameIsEmpty ? Color.red : .primary)
+                            .lineLimit(2)
+                            .truncationMode(.middle)
+                            .textSelection(.enabled)
+                    }
+                    .font(.callout)
+                    .padding(.horizontal, 15)
+                    .padding(.vertical, 11)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.quaternary))
+            if let prerequisite = editedRelocationPrerequisite {
+                Label("请先在左侧确认或拒绝“\(prerequisite.source.lastPathComponent)”的文件夹迁移建议",
+                      systemImage: "arrow.triangle.branch")
+                    .font(.callout)
+                    .foregroundStyle(.orange)
+            }
+        }
+    }
+
+    private var destinationTitle: String {
+        guard let action = editedAction else { return "需要有效的目标目录" }
+        return action.moves ? reviewFolder.lastPathComponent : "保留在来源目录"
+    }
+
+    private func displayPath(_ path: String) -> String {
+        (path as NSString).abbreviatingWithTildeInPath
+    }
+
+    @ViewBuilder private var pathEditor: some View {
+        TextField("~/Documents/目标文件夹", text: $editedPath)
+            .accessibilityLabel("目标目录")
+            .textFieldStyle(.roundedBorder)
+            .focused($pathFieldFocused)
+            .onChange(of: editedPath) { _, value in schedulePathSearch(value) }
+            .onChange(of: pathFieldFocused) { _, focused in
+                if focused { schedulePathSearch(editedPath) }
+                else {
+                    pathSearchTask?.cancel()
+                    displayedPathSuggestions = []
+                }
+            }
+        if pathFieldFocused, !displayedPathSuggestions.isEmpty {
+            VStack(spacing: 0) {
+                ForEach(displayedPathSuggestions, id: \.self) { path in
+                    Button {
+                        editedPath = path
+                        pathFieldFocused = false
+                        displayedPathSuggestions = []
+                    } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: "folder")
+                            Text(displayPath(path))
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                            Spacer(minLength: 0)
+                        }
+                        .font(.callout)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help(path)
+                    if path != displayedPathSuggestions.last { Divider() }
+                }
+            }
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
+            .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.quaternary))
+        }
+    }
+
+    private var evidence: some View {
+        DisclosureGroup {
+            VStack(alignment: .leading, spacing: 6) {
+                if suggestion.reviewAction.moves,
+                   editedSuggestion?.finalDestinationFolder.standardizedFileURL.path == suggestion.finalDestinationFolder.standardizedFileURL.path {
+                    Text(suggestion.confidence >= 0.8 ? "推荐信号较强" : suggestion.confidence >= 0.65 ? "推荐信号中等" : "推荐信号有限")
+                        .font(.callout.weight(.medium))
+                }
+                Text(suggestion.reason)
+                    .foregroundStyle(.secondary)
+                    .lineSpacing(3)
+                    .textSelection(.enabled)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, 6)
+        } label: {
+            Text("推荐依据")
+                .font(.callout.weight(.medium))
+        }
+    }
+
+    private func actionBar(for displayed: FileSuggestion.ReviewChoice?) -> some View {
+        HStack(spacing: 10) {
+            Menu("其他操作") {
+                Button("在 Finder 中查看") { model.reveal(suggestion.source) }
+                Button("选择位置并确认…") { model.chooseAndConfirm(suggestion, fileName: editedFileName) }
+            }
+            .fixedSize()
+            Spacer(minLength: 4)
+            if suggestion.reviewAction != .keep {
+                Button("拒绝建议") { model.dismiss(suggestion) }
+                    .help("保留当前位置与名称，并记录对这条建议的反馈")
+            }
+            Button(displayed?.action.confirmationLabel ?? "确认") { confirmCurrentChoice(expecting: displayed) }
+                .buttonStyle(.borderedProminent)
+                .keyboardShortcut(.defaultAction)
+                .disabled(!canConfirmCurrentChoice)
+        }
+        .controlSize(.large)
+        .padding(.horizontal, 24)
+        .padding(.vertical, 13)
+        .background(Color(nsColor: .windowBackgroundColor))
     }
 
     private var expandedEditedPath: String {
@@ -475,20 +596,24 @@ private struct SuggestionDetail: View {
         }
     }
 
+    private var reviewFolder: URL {
+        FileSuggestion.resolvedReviewFolder(URL(fileURLWithPath: expandedEditedPath, isDirectory: true))
+    }
+
     private var editedPathIsValid: Bool {
-        expandedEditedPath.hasPrefix("/") && expandedEditedPath != "/"
+        expandedEditedPath.hasPrefix("/") && reviewFolder.path != "/"
     }
 
     private var pathStatus: String {
         if !editedPathIsValid { return "请输入有效的绝对目录路径" }
         if editedFolderExists { return "目录已存在" }
-        if FileManager.default.fileExists(atPath: expandedEditedPath) { return "此路径指向文件，请选择目录" }
+        if FileManager.default.fileExists(atPath: reviewFolder.path) { return "此路径指向文件，请选择目录" }
         return "确认后新建目录"
     }
 
     private var editedFolderExists: Bool {
         var isDirectory: ObjCBool = false
-        return FileManager.default.fileExists(atPath: expandedEditedPath, isDirectory: &isDirectory) && isDirectory.boolValue
+        return FileManager.default.fileExists(atPath: reviewFolder.path, isDirectory: &isDirectory) && isDirectory.boolValue
     }
 
     private var editedSuggestion: FileSuggestion? {
@@ -496,7 +621,7 @@ private struct SuggestionDetail: View {
         return FileSuggestion(
             id: suggestion.id,
             source: suggestion.source,
-            destinationFolder: URL(fileURLWithPath: expandedEditedPath, isDirectory: true).standardizedFileURL,
+            destinationFolder: reviewFolder,
             proposedFolderName: "",
             reason: suggestion.reason,
             summary: suggestion.summary,
@@ -511,40 +636,31 @@ private struct SuggestionDetail: View {
         editedSuggestion.flatMap { model.relocationPrerequisite(for: $0) }
     }
 
+    private var pathIsUsable: Bool {
+        editedPathIsValid && (editedFolderExists || !FileManager.default.fileExists(atPath: reviewFolder.path))
+    }
+
+    private var nameIsEmpty: Bool {
+        editedFileName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
     private var canConfirmCurrentChoice: Bool {
-        editedPathIsValid && (editedFolderExists || !FileManager.default.fileExists(atPath: expandedEditedPath))
-            && editedRelocationPrerequisite == nil && !editedFileName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        pathIsUsable && editedRelocationPrerequisite == nil && !nameIsEmpty
     }
 
-    private func confirmCurrentChoice() {
-        guard canConfirmCurrentChoice else { return }
-        model.confirmEditedPath(editedPath, fileName: editedFileName, for: suggestion)
+    private func confirmCurrentChoice(expecting displayed: FileSuggestion.ReviewChoice?) {
+        guard let displayed, canConfirmCurrentChoice else { return }
+        model.confirmEditedPath(editedPath, fileName: editedFileName, for: suggestion, expecting: displayed)
     }
 
-    private var editedAction: FileSuggestion.ReviewAction? {
-        editedSuggestion.map { suggestion.action(for: $0.finalDestinationFolder, name: editedFileName) }
+    private var editedChoice: FileSuggestion.ReviewChoice? {
+        editedSuggestion.map { $0.reviewChoice(for: $0.finalDestinationFolder, name: editedFileName) }
     }
+
+    private var editedAction: FileSuggestion.ReviewAction? { editedChoice?.action }
 
     private var isDirectory: Bool {
         (try? suggestion.source.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
-    }
-}
-
-private struct ConfidenceBadge: View {
-    let value: Double
-
-    var body: some View {
-        Text(value >= 0.8 ? "推荐信号较强" : value >= 0.65 ? "推荐信号中等" : "推荐信号有限")
-            .font(.caption.bold())
-            .padding(.horizontal, 9)
-            .padding(.vertical, 5)
-            .background(color.opacity(0.13), in: Capsule())
-            .foregroundStyle(color)
-            .help("规则与模型给出的相对评分。推荐依据可在下方查看。")
-    }
-
-    private var color: Color {
-        value >= 0.8 ? .green : value >= 0.65 ? .orange : .secondary
     }
 }
 

@@ -368,7 +368,8 @@ final class AppModel: ObservableObject {
         Task { await refreshFolderKnowledge() }
     }
 
-    func confirm(_ suggestion: FileSuggestion, fileName rawFileName: String? = nil) {
+    func confirm(_ suggestion: FileSuggestion, fileName rawFileName: String? = nil,
+                 expecting displayed: FileSuggestion.ReviewChoice? = nil) {
         guard canReview(suggestion) else { return }
         if let prerequisite = relocationPrerequisite(for: suggestion) {
             state = .error("请先处理文件夹“\(prerequisite.source.lastPathComponent)”的迁移建议；完成后本文件会自动使用其实际新路径。")
@@ -382,9 +383,18 @@ final class AppModel: ObservableObject {
                     ? queued.finalDestinationURL
                     : nil
             }
-            let approvedFileName = suggestion.normalizedFileName(rawFileName ?? suggestion.proposedFileName)
+            let choice = suggestion.reviewChoice(for: suggestion.finalDestinationFolder, name: rawFileName ?? suggestion.proposedFileName)
+            let approvedFileName = choice.fileName
+            guard displayed == nil || displayed == choice else {
+                state = .error("目标目录已改变，请重新核对整理方案。")
+                return
+            }
+            guard choice.folder.path != "/" else {
+                state = .error("请选择根目录以外的目标文件夹。")
+                return
+            }
             let saved: Bool
-            if suggestion.action(for: suggestion.finalDestinationFolder, name: approvedFileName) == .keep {
+            if choice.action == .keep {
                 if let plannedDirectoryPath {
                     suggestions = SuggestionDependencyResolver.retargetDependents(
                         in: suggestions, from: plannedDirectoryPath, to: suggestion.source,
@@ -394,7 +404,7 @@ final class AppModel: ObservableObject {
                 saved = reviewedFiles.record(suggestion.source)
             } else {
                 let record = try FileMover.move(
-                    suggestion.source, to: suggestion.finalDestinationFolder, preferredFileName: approvedFileName
+                    suggestion.source, to: choice.folder, preferredFileName: approvedFileName
                 )
                 let actual = URL(fileURLWithPath: record.destinationPath)
                 saved = reviewedFiles.record(actual)
@@ -409,21 +419,21 @@ final class AppModel: ObservableObject {
                 persistHistory()
             }
             if let originalQueuedSuggestion,
-               originalQueuedSuggestion.finalDestinationFolder.standardizedFileURL.path != suggestion.finalDestinationFolder.standardizedFileURL.path {
+               FileSuggestion.resolvedReviewFolder(originalQueuedSuggestion.finalDestinationFolder).path != choice.folder.path {
                 learningStore.recordRejection(source: suggestion.source, summary: suggestion.summary,
                                               destination: originalQueuedSuggestion.finalDestinationFolder)
             }
             learningStore.record(
                 source: suggestion.source,
                 summary: suggestion.summary,
-                destination: suggestion.finalDestinationFolder,
+                destination: choice.folder,
                 proposedFileName: suggestion.proposedFileName,
                 approvedFileName: approvedFileName
             )
             learningSummary = learningStore.summary
             removeSuggestion(suggestion)
             finishReview(saved: saved)
-            Task { await updateKnowledgeProfile(for: suggestion.finalDestinationFolder) }
+            Task { await updateKnowledgeProfile(for: choice.folder) }
         } catch {
             state = .error(error.localizedDescription)
         }
@@ -434,7 +444,8 @@ final class AppModel: ObservableObject {
         confirmEditedPath(folder.path, fileName: fileName, for: suggestion)
     }
 
-    func confirmEditedPath(_ rawPath: String, fileName: String? = nil, for suggestion: FileSuggestion) {
+    func confirmEditedPath(_ rawPath: String, fileName: String? = nil, for suggestion: FileSuggestion,
+                           expecting displayed: FileSuggestion.ReviewChoice? = nil) {
         guard canReview(suggestion) else { return }
         let trimmed = rawPath.trimmingCharacters(in: .whitespacesAndNewlines)
         let expanded = (trimmed as NSString).expandingTildeInPath
@@ -442,9 +453,9 @@ final class AppModel: ObservableObject {
             state = .error("请输入有效的绝对文件夹路径，例如 ~/Documents/项目资料。")
             return
         }
-        let folder = URL(fileURLWithPath: expanded, isDirectory: true).standardizedFileURL
-        if folder.path == suggestion.finalDestinationFolder.standardizedFileURL.path {
-            confirm(suggestion, fileName: fileName)
+        let folder = FileSuggestion.resolvedReviewFolder(URL(fileURLWithPath: expanded, isDirectory: true))
+        if folder.path == FileSuggestion.resolvedReviewFolder(suggestion.finalDestinationFolder).path {
+            confirm(suggestion, fileName: fileName, expecting: displayed)
             return
         }
         let updated = FileSuggestion(
@@ -459,7 +470,7 @@ final class AppModel: ObservableObject {
             detectedAt: suggestion.detectedAt,
             proposedFileName: suggestion.proposedFileName
         )
-        confirm(updated, fileName: fileName)
+        confirm(updated, fileName: fileName, expecting: displayed)
     }
 
     /// An action from an old review row must not move or teach from the file

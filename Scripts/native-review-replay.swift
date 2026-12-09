@@ -117,6 +117,61 @@ struct ReviewReplay {
         model.confirmEditedPath(inbox.path, for: keep)
         precondition(model.suggestions.isEmpty && model.moveHistory.isEmpty && fm.fileExists(atPath: source.path))
 
+        let alias = archive.appendingPathComponent("source-link", isDirectory: true)
+        try fm.createSymbolicLink(at: alias, withDestinationURL: inbox)
+        let aliasKeep = row(source, alias)
+        model.suggestions = [aliasKeep]
+        model.confirmEditedPath(alias.path, for: aliasKeep)
+        precondition(aliasKeep.reviewAction == .keep && model.moveHistory.isEmpty
+                     && fm.fileExists(atPath: source.path), "A folder alias must keep the original file in place")
+
+        #if REVIEW_CHOICE_PATHS
+        let displayedKeep = aliasKeep.reviewChoice(for: alias, name: source.lastPathComponent)
+        try fm.removeItem(at: alias)
+        try fm.createSymbolicLink(at: alias, withDestinationURL: archive)
+        model.suggestions = [aliasKeep]
+        model.confirmEditedPath(alias.path, for: aliasKeep, expecting: displayedKeep)
+        precondition(model.suggestions.count == 1 && model.moveHistory.isEmpty && fm.fileExists(atPath: source.path),
+                     "A stale keep button must never move a file after a link changes")
+        let displayedMove = aliasKeep.reviewChoice(for: alias, name: source.lastPathComponent)
+        let other = archive.appendingPathComponent("Nested", isDirectory: true)
+        try fm.createDirectory(at: other, withIntermediateDirectories: true)
+        try fm.removeItem(at: alias)
+        try fm.createSymbolicLink(at: alias, withDestinationURL: other)
+        model.confirmEditedPath(alias.path, for: aliasKeep, expecting: displayedMove)
+        precondition(model.suggestions.count == 1 && model.moveHistory.isEmpty && fm.fileExists(atPath: source.path),
+                     "A stale move button must not silently switch destination folders")
+
+        let bridge = inbox.appendingPathComponent("bridge", isDirectory: true)
+        try fm.createSymbolicLink(at: bridge, withDestinationURL: other)
+        let missingPath = bridge.path + "/../New/Unit"
+        let target = URL(fileURLWithPath: missingPath, isDirectory: true)
+        let nested = row(source, target)
+        let physicalTarget = archive.appendingPathComponent("New/Unit", isDirectory: true)
+        let displayedNested = nested.reviewChoice(for: target, name: source.lastPathComponent)
+        precondition(displayedNested.action == .move && displayedNested.folder.path == physicalTarget.standardizedFileURL.path)
+        let viaMissing = inbox.path + "/unused/../bridge/../New/Unit"
+        precondition(FileSuggestion.resolvedReviewFolder(URL(fileURLWithPath: viaMissing)).path == displayedNested.folder.path)
+        model.suggestions = [nested]
+        model.confirmEditedPath(missingPath, for: nested, expecting: displayedNested)
+        precondition(fm.fileExists(atPath: physicalTarget.appendingPathComponent("notes.txt").path))
+        precondition(!fm.fileExists(atPath: inbox.appendingPathComponent("New").path))
+        model.undoLastMove()
+        precondition(fm.fileExists(atPath: source.path))
+
+        try fm.removeItem(at: alias)
+        try fm.createSymbolicLink(at: alias, withDestinationURL: inbox)
+        let aliasRename = row(source, alias, "alias-edited.txt")
+        let displayRename = aliasRename.reviewChoice(for: alias, name: aliasRename.proposedFileName)
+        precondition(displayRename.action == .rename)
+        model.suggestions = [aliasRename]
+        model.confirmEditedPath(alias.path, for: aliasRename, expecting: displayRename)
+        precondition(fm.fileExists(atPath: inbox.appendingPathComponent("alias-edited.txt").path))
+        model.undoLastMove()
+        precondition(fm.fileExists(atPath: source.path))
+        print("Passed physical folder aliases, in-place rename, linked parent traversal, new directories and stale keep/move confirmations.")
+        #endif
+
         let rename = row(source, inbox, "review.txt")
         precondition(rename.reviewAction == .rename && rename.action(for: inbox, name: "notes.pdf") == .keep)
         model.suggestions = [rename]
@@ -138,6 +193,15 @@ struct ReviewReplay {
         let dependent = row(source, relocation.finalDestinationURL)
         model.suggestions = [relocation, dependent]
         precondition(model.relocationPrerequisite(for: dependent)?.id == relocation.id)
+        #if REVIEW_CHOICE_PATHS
+        try fm.removeItem(at: alias)
+        try fm.createSymbolicLink(at: alias, withDestinationURL: archive)
+        let viaAlias = row(source, alias.appendingPathComponent("Project", isDirectory: true))
+        model.suggestions = [relocation, viaAlias]
+        precondition(model.relocationPrerequisite(for: viaAlias)?.id == relocation.id)
+        model.confirmEditedPath(viaAlias.finalDestinationFolder.path, for: viaAlias)
+        precondition(model.suggestions.count == 2 && fm.fileExists(atPath: source.path))
+        #endif
         model.confirmEditedPath(inbox.path, fileName: "Project", for: relocation)
         precondition(model.suggestions.count == 1 && model.suggestions[0].finalDestinationFolder.path == originalFolder.path)
         print("Passed keep, rename, extension preservation, move, edited name, undo and folder dependency retargeting.")

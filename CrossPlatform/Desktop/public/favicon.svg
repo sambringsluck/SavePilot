@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <title>SavePilot</title>
+  <rect x="1" y="1" width="30" height="30" rx="8" fill="#1953c6"/>
+  <path d="M5 10a2 2 0 0 1 2-2h6l3 3h8a2 2 0 0 1 2 2v3H5z" fill="#9bdcff"/>
+  <path d="M5 13h22l-1.6 9.7a2.7 2.7 0 0 1-2.7 2.3H8.9a2.7 2.7 0 0 1-2.7-2.4z" fill="#fff"/>
+  <path d="m11.6 18.8 3.1 3 6-6.1" fill="none" stroke="#1546ae" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

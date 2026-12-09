@@ -13,12 +13,10 @@ SavePilot 是一个本地优先的智能保存与文件归类工具：它监测�
 
 | 版本 | GitHub Release（全部平台） | Mac 原生应用（Apple 芯片） | Windows x64 安装程序 |
 |---|---|---|---|
-| **100x better · 后台扫描与审核记录** | [v1.2.0-preview.13](https://github.com/sambringsluck/SavePilot/releases/tag/v1.2.0-preview.13) | [下载 ZIP](https://github.com/sambringsluck/SavePilot/releases/download/v1.2.0-preview.13/SavePilot-macOS.zip) | [下载 EXE](https://github.com/sambringsluck/SavePilot/releases/download/v1.2.0-preview.13/SavePilot_1.2.13_x64-setup.exe) |
-| **100x better · 学科识别优化** | [v1.2.0-preview.12](https://github.com/sambringsluck/SavePilot/releases/tag/v1.2.0-preview.12) | [下载 ZIP](https://github.com/sambringsluck/SavePilot/releases/download/v1.2.0-preview.12/SavePilot-macOS.zip) | [下载 EXE](https://github.com/sambringsluck/SavePilot/releases/download/v1.2.0-preview.12/SavePilot_1.2.12_x64-setup.exe) |
-| **100x better · 首版** | [v1.2.0-preview.11](https://github.com/sambringsluck/SavePilot/releases/tag/v1.2.0-preview.11) | [下载 ZIP](https://github.com/sambringsluck/SavePilot/releases/download/v1.2.0-preview.11/SavePilot-macOS.zip) | [下载 EXE](https://github.com/sambringsluck/SavePilot/releases/download/v1.2.0-preview.11/SavePilot_1.2.11_x64-setup.exe) |
+| **最新版 · 100x better** | [v1.2.0-preview.15](https://github.com/sambringsluck/SavePilot/releases/tag/v1.2.0-preview.15) | [下载 ZIP](https://github.com/sambringsluck/SavePilot/releases/download/v1.2.0-preview.15/SavePilot-macOS.zip) | [下载 EXE](https://github.com/sambringsluck/SavePilot/releases/download/v1.2.0-preview.15/SavePilot_1.2.15_x64-setup.exe) |
 | **优化前 · 回滚版** | [v1.2.0-preview.10](https://github.com/sambringsluck/SavePilot/releases/tag/v1.2.0-preview.10) | [下载 ZIP](https://github.com/sambringsluck/SavePilot/releases/download/v1.2.0-preview.10/SavePilot-macOS.zip) | [下载 EXE](https://github.com/sambringsluck/SavePilot/releases/download/v1.2.0-preview.10/SavePilot_1.2.10_x64-setup.exe) |
 
-Linux x86-64 可在对应版本的 **Assets** 中选择 AppImage、DEB 或 RPM。那里也提供 Windows MSI 和跨平台 macOS 桌面版 DMG。`Source code` 是 GitHub 自动生成的源码压缩包。优化前的 `main` 保存在 `before-100x-better` 分支，对应提交 `beb8234`。
+其他已发布版本的说明及安装包见[全部 GitHub Releases](https://github.com/sambringsluck/SavePilot/releases)。Linux x86-64 可在对应版本的 **Assets** 中选择 AppImage、DEB 或 RPM。那里也提供 Windows MSI 和跨平台 macOS 桌面版 DMG。`Source code` 是 GitHub 自动生成的源码压缩包。优化前的 `main` 保存在 `before-100x-better` 分支，对应提交 `beb8234`。
 
 Mac 用户如果看到“Apple 无法验证”弹窗，可按[首次打开被拦截](#首次打开被拦截)中的步骤操作。
 
@@ -27,49 +25,24 @@ Mac 用户如果看到“Apple 无法验证”弹窗，可按[首次打开被拦
 - 想按**推送**查，在[仓库活动记录](https://github.com/sambringsluck/SavePilot/activity)中选择全部分支或指定分支，再按推送类型筛选。一次推送可能包含多个提交。
 - 想按**提交**查，打开 [main 的提交历史](https://github.com/sambringsluck/SavePilot/commits/main/)。点短提交编号看差异，点 **Browse files** 看当时的完整源码。其他开发线可从[分支列表](https://github.com/sambringsluck/SavePilot/branches)进入。
 - 想找某次构建的安装包，在 [macOS 原生构建](https://github.com/sambringsluck/SavePilot/actions/workflows/macos-app.yml)或[跨平台桌面构建](https://github.com/sambringsluck/SavePilot/actions/workflows/desktop-app.yml)按分支和提交编号找到成功的运行。登录 GitHub 后可在 **Artifacts** 下载仍在保留期内的产物。[Releases](https://github.com/sambringsluck/SavePilot/releases) 集中了正式对外提供下载的预览版。
-- 想退回某个版本，先退出 SavePilot，再从上表下载同一平台和应用类型的旧安装包。Mac 原生版解压后用旧版 `SavePilot.app` 替换「应用程序」中的同名 App。Windows 若提示已安装较高版本，先卸载应用再运行旧安装包。Linux AppImage 可直接运行旧文件，DEB 或 RPM 使用系统包管理器降级。更换应用版本只影响之后的使用，已经确认移动的文件仍在原目标目录。
+- 想退回某个版本，先退出 SavePilot，再从上表或对应的 GitHub Release 下载同一平台和应用类型的旧安装包。Mac 原生版解压后用旧版 `SavePilot.app` 替换「应用程序」中的同名 App。Windows 若提示已安装较高版本，先卸载应用再运行旧安装包。Linux AppImage 可直接运行旧文件，DEB 或 RPM 使用系统包管理器降级。更换应用版本只影响之后的使用，已经确认移动的文件仍在原目标目录。
 - 开发者可用 `git switch --detach v1.2.0-preview.10` 查看优化前的源码，或在网页上打开[优化前的提交](https://github.com/sambringsluck/SavePilot/commit/beb8234b6f470ea874ff36ab38ec262f713925c4)。回到主线用 `git switch main`。
 
 ## 优化前后实测
 
-### preview.12 · 学科识别优化
+用同一批文件和相同的候选目录，比较优化前回滚版与最新桌面版。归档准确率按首选目录判定，应当归档却留在原处也算错。
 
-课程资料的归档同时考虑文档用途、学科内容和已有课程目录。比如练习与答案都可能属于地理，而含有水文词汇的泵站验收记录应按工程用途处理。审核界面也区分保留原位、同目录改名和移动。
-
-下面直接比较优化前的发布标签 `preview.10` 和 `preview.12`。准确率按首选目录判定，应该归档却留在原位也算错。耗时来自同一台 Apple M5 的配对测试，取各版本中位数。
-
-| 测量对象 | preview.10 | preview.12 |
+| 实测项目 | 优化前 · preview.10 | 100x better · preview.15 |
 |---|---:|---:|
-| 原生离线归档，35 个固定困难案例 | 16/35 | **35/35** |
-| 其中应归入九门具体学科的案例 | 4/18 | **18/18** |
-| 跨平台归档，32 个固定诊断案例 | 19/32 | **30/32** |
-| 两章练习与答案，4 份真实地理 PDF，原生与跨平台分别测试 | 各 0/4 | **各 4/4** |
-| 原生暖机后，稳定单文件进入队列至请求显示审核窗口 | **361.0 ms** | 380.5 ms |
-| 原生冷启动，4 份混合文件全部可审核 | 1.377 s | **1.106 s** |
-| 跨平台扫描 10 份文件、60 个已索引目录 | 696.6 ms | **21.9 ms** |
-| 原生关系图加入第 24 份文件，仅计算图更新 | 256.7 ms | **0.97 ms** |
-| 原生关系图加入第 200 份文件，比较文件对 | 19,900 次 | **199 次** |
+| 原生离线归档，35 个固定案例 | 16/35 | **35/35** |
+| 其中九门学科的 18 个案例 | 4/18 | **18/18** |
+| 跨平台归档，32 个固定案例 | 19/32 | **30/32** |
+| 原生单份文件稳定后到可审核，暖机中位数 | 517 ms | **403 ms** |
+| 原生冷启动，4 份混合文件全部可审核 | 1.93 s | **1.38 s** |
+| 跨平台扫描 10 份文件、60 个已索引目录 | 836 ms | **23.7 ms** |
+| 跨平台分析 400 MB 合成日志，进程峰值内存中位数 | 423 MiB | **42.5 MiB** |
 
-原生 35 例和跨平台 32 例在 `preview.11` 已达到 35/35 和 30/32。`preview.12` 新解决的一个实例是这 4 份地理 PDF，两端此前都误分 1 份、保留原位 3 份。暖机单文件这次未观察到稳定加速。真实 PDF 来自同两章，准确率的适用范围限于这些样本。[逐项结果、未命中案例与复现方法](Docs/100x-better.md#preview10-与-preview12-直接对比)
-
-<details>
-<summary>历史测量 · preview.10 与 preview.11</summary>
-
-在同一台 Apple M5（16 GB，macOS 26.5.1）上，对比原版 `preview.10` 和优化版 `preview.11`。耗时取配对测试的中位数。
-
-| 测量对象 | 原版 → 优化版 | 实际改善 |
-|---|---:|---|
-| 暖机后，稳定文件进入队列到应用请求显示审核窗口 | 954 → 582 ms | **1.64×**，少等 372 ms |
-| 冷启动时，从开始分析 4 份混合文件到全部可审核 | 2.03 → 1.57 s | **1.29×**，少等约 0.46 s |
-| 跨平台引擎批量扫描 10 份文件，归档范围含 60 个已索引目录 | 699.1 → 21.8 ms | **32.1×** |
-| 原生关系图加入第 24 份文件时，更新图的耗时 | 902.1 → 2.25 ms | **约 401×** |
-| 原生关系图加入第 200 份文件时，比较文件对的次数 | 19,900 → 199 次 | **降至原来的 1%** |
-| 原生离线归档，35 个预先固定的合成困难案例 | 16/35 → 35/35 | 多判对 **19 例** |
-| 跨平台归档，32 个定向诊断案例 | 19/32 → 30/32 | 多判对 **11 例** |
-
-前两项各运行了 7 对应用队列回放。批量扫描的计时从引擎解析命令到输出结果。第 200 份文件的比较次数来自一次配对测试。归档判定把错选目录和应归档却保留原位都算错。两版在最模糊的 6 份扫描样本上均为 0/6，真实用户文件的总体准确率仍待验证。[测试条件、失败案例与复现命令](Docs/100x-better.md)
-
-</details>
+跨平台版有一份代码材料和一份旅行材料仍被保留在原处。准确率以这批样本为限。计时来自同一台 Apple 芯片 Mac，原生审核跑了 7 对，跨平台扫描跑了 11 对。批量扫描约快 35 倍。当前原生版的窗口回放还验证了启动扫描、主动重扫和新增文件，三份文件均进入待审核队列，自动激活窗口的次数为零，从 Finder 主动打开时能看到全部三项。[逐例结果与每轮计时](Docs/benchmarks/preview10-vs-preview15.json) · [测试方法](Docs/100x-better.md)
 
 ## 快速体验 macOS
 
@@ -123,11 +96,17 @@ sh installers/install-linux.sh
 5. 对 `hw3.pdf`、`Untitled.docx`、`scan001.pdf` 等低信息量名称，落盘后会结合正文给出可编辑的命名建议，并强制保留扩展名。例如 `hw3.pdf` 的正文是 AP Physics C 力学作业时，可建议 `AP物理C_力学_作业3.pdf`。用户接受或修改后的命名风格会作为本地个人训练数据。
 6. 左侧建议队列可任意点选，不必按顺序处理。推荐路径和文件名均可直接修改；不存在的目标目录只会在确认后创建。你也可以使用目录选择器、保留原位或确认建议；移动和重命名支持撤销且绝不覆盖同名文件。
 
+### 审核窗口
+
+从左侧队列选一份文件，可以看到它现在放在哪里、确认后的目录和文件名。macOS 原生版可点击「编辑方案」修改目录或名称，底部按钮会随之显示「确认保留原位」「确认改名」或相应的移动操作。需要核对分类理由时，展开「推荐依据」。
+
+![macOS 原生审核窗口示例。左侧是五份待审核文件，右侧显示物理作业将移至力学目录。](Docs/images/review-preview15.webp)
+
 ### 后台扫描与已处理文件
 
 可以先让 SavePilot 扫描，再集中处理。完成首次设置后，macOS 原生版启动时驻留菜单栏，并显示待审核数量。点击「打开审核窗口」可查看队列，也可以从 Dock 或 Finder 再次打开运行中的 SavePilot。新发现的文件在后台排队，关闭审核窗口后也可以继续扫描。
 
-从 `preview.13` 开始，确认保留原位、移动或改名成功后，桌面应用会在本机记住该文件的实际路径和版本。重新扫描或重启后，已经处理过的同一版本会被跳过。编辑后的文件、同名替换的新文件可以再次审核。原生版撤销移动后，恢复的文件也可以重新审核。
+确认保留原位、移动或改名成功后，桌面应用会在本机记住该文件的实际路径和版本。重新扫描或重启后，已经处理过的同一版本会被跳过。编辑后的文件、同名替换的新文件可以再次审核。原生版撤销移动后，恢复的文件也可以重新审核。
 
 升级时，原生版会从旧移动历史中导入仍能与现有文件核对上的记录。旧版对「保留原位」缺少可靠的版本记录，这些文件在升级后可能还会出现一次。再次确认后即可记住。
 

@@ -1,5 +1,20 @@
 # 100x better
 
+## preview.10 与 preview.15 的桌面对照
+
+以优化前标签 `v1.2.0-preview.10` 为基线，分别运行同一组离线样本和配对计时。原生审核从文件进入稳定队列计到最后一条决定可读。跨平台批量扫描含 10 份文件和 60 个已建索引的目录。400 MB 合成日志使用重复文本构造，内存按进程峰值 RSS 计算。原生计时取 7 对中位数，跨平台取 11 对中位数。完整数据包含个案、每轮耗时和平台信息。[本轮原始结果](benchmarks/preview10-vs-preview15.json)
+
+在 `v1.2.0-preview.15` 的源码目录运行以下命令可复测。
+
+```bash
+zsh Scripts/run-destination-eval.sh test v1.2.0-preview.10
+zsh Scripts/run-destination-eval.sh test
+python3 Scripts/evaluate-portable-destinations.py --baseline v1.2.0-preview.10
+python3 Scripts/benchmark-native-review.py --baseline v1.2.0-preview.10 --pairs 7
+python3 Scripts/benchmark-portable.py --baseline v1.2.0-preview.10 --rounds 11 --large-mb 400
+```
+
+
 基线为 `beb8234b6f470ea874ff36ab38ec262f713925c4`。本实验版同时评价目录首选决策、首条可操作建议的等待、批处理耗时、内存和错误归档带来的修正次数。“100x better”是版本名。各项倍率均有独立的计时范围和样本。
 
 ## preview.10 与 preview.12 直接对比

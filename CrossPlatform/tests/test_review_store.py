@@ -1,7 +1,7 @@
 import json
 import os
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 from pathlib import Path
 import subprocess
@@ -119,3 +119,84 @@ class ReviewDecisionTests(unittest.TestCase):
         with patch("builtins.input", return_value="s"), redirect_stdout(StringIO()):
             cli._interactive_confirm(proposal, stamp)
         self.assertEqual(self.analyze()["revision"], stamp)
+
+
+    def guarded(self, source, folder, name, action):
+        stdout, stderr = StringIO(), StringIO()
+        with redirect_stdout(stdout), redirect_stderr(stderr):
+            code = desktop_bridge.main(["confirm", "--source", str(source), "--destination", str(folder),
+                                        "--name", name, "--revision", review_store.revision(source),
+                                        "--expected-action", action])
+        return code, json.loads(stderr.getvalue() if code else stdout.getvalue())
+
+    def test_real_path_cannot_turn_confirmed_keep_or_rename_into_move(self):
+        other = self.root / "other"
+        nested = other / "nested"
+        nested.mkdir(parents=True)
+        alias = self.root / "alias"
+        try:
+            alias.symlink_to(nested, target_is_directory=True)
+        except OSError as error:
+            self.skipTest(f"symlink unavailable: {error}")
+        ambiguous = alias / ".." / self.inbox.name
+        for action, name in (("keep", self.source.name), ("rename", "renamed.txt")):
+            with self.subTest(action=action):
+                code, payload = self.guarded(self.source, ambiguous, name, action)
+                self.assertEqual(code, 1)
+                self.assertIn(str(other / self.inbox.name / name), payload["error"])
+                self.assertTrue(self.source.is_file())
+                self.assertFalse((other / self.inbox.name).exists())
+                self.assertFalse(self.state.exists())
+
+    def test_guard_preserves_collision_suffix_and_records_actual_destination(self):
+        for index, action in enumerate(("move", "move-and-rename", "rename")):
+            with self.subTest(action=action):
+                source = self.inbox / f"source{index}.txt"
+                source.write_text("reviewed")
+                folder = self.inbox if action == "rename" else self.archive
+                name = source.name if action == "move" else f"chosen{index}.txt"
+                occupied = folder / name
+                occupied.write_text("unchanged")
+                code, payload = self.guarded(source, folder, name, action)
+                target = folder / f"{Path(name).stem} 2.txt"
+                self.assertEqual(code, 0)
+                self.assertEqual(Path(payload["destination"]), target)
+                self.assertEqual(occupied.read_text(), "unchanged")
+                self.assertEqual(target.read_text(), "reviewed")
+                self.assertTrue(review_store.handled(target, payload["revision"]))
+
+    def test_guard_accepts_all_four_authorized_actions_and_records_actual_target(self):
+        for index, (action, folder, edited) in enumerate((
+                ("keep", self.archive / ".." / "inbox", False),
+                ("rename", self.inbox / ".", True),
+                ("move", self.archive, False),
+                ("move-and-rename", self.archive, True))):
+            with self.subTest(action=action):
+                path = self.inbox / f"source{index}.txt"
+                path.write_text("original")
+                name = f"edited{index}" if edited else path.name
+                code, payload = self.guarded(path, folder, name, action)
+                self.assertEqual(code, 0)
+                final = folder.resolve() / (name + ".txt" if edited else name)
+                self.assertEqual(Path(payload["destination"]), final)
+                self.assertEqual(final.read_text(), "original")
+                self.assertTrue(review_store.handled(final, payload["revision"]))
+
+    def test_sidecar_outputs_unicode_data_and_errors_through_ascii_pipes(self):
+        path = self.inbox / "地理练习.txt"
+        path.write_text("synthetic geography worksheet")
+        env = dict(os.environ, PYTHONIOENCODING="ascii")
+        script = (
+            "from pathlib import Path; import sys; from savepilot import core, desktop_bridge;"
+            "core.data_directory=lambda:Path(sys.argv[1]);sys.exit(desktop_bridge.main(sys.argv[2:]))"
+        )
+        args = [sys.executable, "-c", script, str(self.state)]
+        result = subprocess.run([*args, "analyze", "--file", str(path), "--root", str(self.archive)],
+                                env=env, capture_output=True, check=True)
+        self.assertEqual(json.loads(result.stdout.decode("ascii"))["source"], str(path))
+        result = subprocess.run([*args, "confirm", "--source", str(path), "--destination", str(self.archive),
+                                 "--name", path.name, "--expected-action", "keep"],
+                                env=env, capture_output=True)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("文件仍在原位", json.loads(result.stderr.decode("ascii"))["error"])
+        self.assertTrue(path.is_file())
