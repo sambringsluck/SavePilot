@@ -247,22 +247,29 @@ struct MenuBarView: View {
                     .font(.headline)
                 Text(context.proposedFilename ?? "未命名文件")
                     .lineLimit(1)
-                Label(hint.finalDestinationFolder.path, systemImage: "folder")
-                    .font(.caption)
-                    .lineLimit(2)
-                Button("复制推荐路径") { model.copyPreSaveDestination() }
+                if hint.reviewAction.moves {
+                    Label(hint.finalDestinationFolder.path, systemImage: "folder")
+                        .font(.caption)
+                        .lineLimit(2)
+                    Button("复制初步推荐路径") { model.copyPreSaveDestination() }
+                } else {
+                    Text("保存后根据文件内容确定位置")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             } else if model.pendingCount > 0 {
                 Text("有 \(model.pendingCount) 个文件等待确认")
                     .font(.headline)
                 ForEach(model.suggestions.prefix(4)) { suggestion in
                     Button {
+                        model.selectedSuggestionID = suggestion.id
                         openWindow(id: "review")
                     } label: {
                         HStack {
                             Image(systemName: "doc")
                             VStack(alignment: .leading) {
                                 Text(suggestion.source.lastPathComponent).lineLimit(1)
-                                Text("→ \(suggestion.finalDestinationFolder.lastPathComponent)")
+                                Text(suggestion.reviewSummary)
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             }

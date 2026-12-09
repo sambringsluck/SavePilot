@@ -88,7 +88,7 @@ class SavePilotGUI:
         else:
             self.name_label.grid_remove(); self.name_entry.grid_remove()
         self.reason.configure(state="normal"); self.reason.delete("1.0", tk.END)
-        self.reason.insert("1.0", f"{item.reason}\n\n置信度：{item.confidence:.0%}")
+        self.reason.insert("1.0", f"{item.reason}\n\n{item.review_label}")
         self.reason.configure(state="disabled")
 
     def _dismiss(self):

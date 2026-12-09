@@ -66,6 +66,8 @@ def compile_binaries(build, revision, versions=("baseline", "candidate"), optimi
             content = (path.read_text() if name == "candidate" else
                        subprocess.check_output(["git", "show", f"{revision}:{path.relative_to(ROOT)}"],
                                                cwd=ROOT, text=True))
+            if path.stem == "Models" and "enum ReviewAction" in content:
+                flags += ["-D", "REVIEW_ACTIONS"]
             if path.stem == "AppModel" and "func useDeepSeekKeyForSession()" in content:
                 flags.extend(["-D", "SESSION_CREDENTIALS"])
             target = generated / path.name
@@ -141,6 +143,7 @@ def main():
     parser.add_argument("--baseline", default="beb8234")
     parser.add_argument("--pairs", type=int, default=7)
     parser.add_argument("--credentials-only", action="store_true", help="Run the candidate-only offline key lifecycle test.")
+    parser.add_argument("--actions-only", action="store_true", help="Run the candidate-only review operation and undo tests.")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--build-only", type=Path)
     mode.add_argument("--use-built", type=Path)
@@ -151,11 +154,13 @@ def main():
         tmp = Path(temp)
         build = (args.build_only or args.use_built or tmp / "build").resolve()
         if not args.use_built:
-            if args.credentials_only:
+            if args.credentials_only or args.actions_only:
                 compile_binaries(build, args.baseline, ("candidate",), optimization="-Onone")
             else:
                 compile_binaries(build, args.baseline)
-        if args.credentials_only:
+        if args.actions_only:
+            subprocess.run([build / "candidate", tmp, "review-actions"], check=True)
+        elif args.credentials_only:
             subprocess.run([build / "candidate", tmp, "credential"], check=True)
         elif not args.build_only:
             print(json.dumps(replay(build, args.pairs, tmp / "fixture"), ensure_ascii=False, indent=2))

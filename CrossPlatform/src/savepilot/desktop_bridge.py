@@ -35,16 +35,14 @@ def _suggestion_payload(path: Path, roots: list[Path], profiles=None) -> dict[st
     profiles = profiles if profiles is not None else profiles_for_roots(roots)
     content = extract(path)
     suggestion = recommend_from_content(path, roots, content, profiles)
-    actionable = (
-        Path(suggestion.destination).resolve() != path.parent.resolve()
-        or suggestion.proposed_file_name.casefold() != path.name.casefold()
-    )
+    changes_folder = suggestion.changes_folder
     return {
         **asdict(suggestion),
+        "destination": suggestion.destination if changes_folder else str(Path(suggestion.source).parent),
         "summary": content.summary,
         "signals": content.signals,
         "changes_name": suggestion.changes_name,
-        "actionable": actionable,
+        "actionable": changes_folder or suggestion.changes_name,
     }
 
 

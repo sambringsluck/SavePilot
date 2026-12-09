@@ -35,7 +35,7 @@ def _print_suggestion(suggestion, as_json: bool = False) -> None:
     print(f"推荐目录: {suggestion.destination}{'（将新建）' if suggestion.creates_folder else ''}")
     if suggestion.changes_name:
         print(f"推荐文件名: {suggestion.proposed_file_name}")
-    print(f"置信度: {suggestion.confidence:.0%}")
+    print(suggestion.review_label)
     print(f"原因: {suggestion.reason}")
 
 

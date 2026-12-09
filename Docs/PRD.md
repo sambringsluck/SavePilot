@@ -57,7 +57,7 @@ The user can select any folder. SavePilot builds a majority-topic profile, expan
 Academic content uses a two-level semantic hierarchy:
 
 - Broad intent: `学习`
-- Specific reusable subjects: `物理`, `数学`, `统计`, `经济学`, `计算机`, `化学`, `生物`, `历史`, `语言`
+- Specific reusable subjects: `物理`, `数学`, `统计`, `经济学`, `计算机`, `化学`, `生物`, `地理`, `历史`, `语言`
 
 A specific subject wins only with sufficient current-file evidence and a clear margin over alternatives. Thus `AP Physics C`, force, mechanics, energy, and momentum route `hw3.pdf` to `物理`; an ambiguous worksheet that only says “complete questions 1–10” remains `学习` even if the user often studies physics.
 
@@ -109,6 +109,8 @@ Maintain a private, local-only golden set of user-approved cases such as physics
 - Abstention accuracy
 - Median and p95 time to first review
 - Extraction success by file type
+
+For geography coursework, combine subject matter with document purpose. Evaluate assignments and answer keys alongside biology lessons and engineering records sharing the same vocabulary. An unchanged destination and a rename in the source directory must have distinguishable review actions.
 
 ### 8.4 Evaluation of the 100x better preview
 

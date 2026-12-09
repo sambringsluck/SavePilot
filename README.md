@@ -13,12 +13,21 @@ SavePilot 是一个本地优先的智能保存与文件归类工具：它监测�
 
 | 版本 | GitHub Release（全部平台） | Mac 原生应用（Apple 芯片） | Windows x64 安装程序 |
 |---|---|---|---|
-| **优化后 · 100x better** | [v1.2.0-preview.11](https://github.com/sambringsluck/SavePilot/releases/tag/v1.2.0-preview.11) | [下载 ZIP](https://github.com/sambringsluck/SavePilot/releases/download/v1.2.0-preview.11/SavePilot-macOS.zip) | [下载 EXE](https://github.com/sambringsluck/SavePilot/releases/download/v1.2.0-preview.11/SavePilot_1.2.11_x64-setup.exe) |
+| **100x better · 地理归档更新** | [v1.2.0-preview.12](https://github.com/sambringsluck/SavePilot/releases/tag/v1.2.0-preview.12) | [下载 ZIP](https://github.com/sambringsluck/SavePilot/releases/download/v1.2.0-preview.12/SavePilot-macOS.zip) | [下载 EXE](https://github.com/sambringsluck/SavePilot/releases/download/v1.2.0-preview.12/SavePilot_1.2.12_x64-setup.exe) |
+| **100x better · 首版** | [v1.2.0-preview.11](https://github.com/sambringsluck/SavePilot/releases/tag/v1.2.0-preview.11) | [下载 ZIP](https://github.com/sambringsluck/SavePilot/releases/download/v1.2.0-preview.11/SavePilot-macOS.zip) | [下载 EXE](https://github.com/sambringsluck/SavePilot/releases/download/v1.2.0-preview.11/SavePilot_1.2.11_x64-setup.exe) |
 | **优化前 · 回滚版** | [v1.2.0-preview.10](https://github.com/sambringsluck/SavePilot/releases/tag/v1.2.0-preview.10) | [下载 ZIP](https://github.com/sambringsluck/SavePilot/releases/download/v1.2.0-preview.10/SavePilot-macOS.zip) | [下载 EXE](https://github.com/sambringsluck/SavePilot/releases/download/v1.2.0-preview.10/SavePilot_1.2.10_x64-setup.exe) |
 
 Linux x86-64 可在对应版本的 **Assets** 中选择 AppImage、DEB 或 RPM。那里也提供 Windows MSI 和跨平台 macOS 桌面版 DMG。`Source code` 是 GitHub 自动生成的源码压缩包。优化前的 `main` 保存在 `before-100x-better` 分支，对应提交 `beb8234`。
 
 Mac 用户如果看到“Apple 无法验证”弹窗，可按[首次打开被拦截](#首次打开被拦截)中的步骤操作。
+
+### 版本历史与回滚
+
+- 想按**推送**查，在[仓库活动记录](https://github.com/sambringsluck/SavePilot/activity)中选择全部分支或指定分支，再按推送类型筛选。一次推送可能包含多个提交。
+- 想按**提交**查，打开 [main 的提交历史](https://github.com/sambringsluck/SavePilot/commits/main/)。点短提交编号看差异，点 **Browse files** 看当时的完整源码。其他开发线可从[分支列表](https://github.com/sambringsluck/SavePilot/branches)进入。
+- 想找某次构建的安装包，在 [macOS 原生构建](https://github.com/sambringsluck/SavePilot/actions/workflows/macos-app.yml)或[跨平台桌面构建](https://github.com/sambringsluck/SavePilot/actions/workflows/desktop-app.yml)按分支和提交编号找到成功的运行。登录 GitHub 后可在 **Artifacts** 下载仍在保留期内的产物。[Releases](https://github.com/sambringsluck/SavePilot/releases) 集中了正式对外提供下载的预览版。
+- 想退回某个版本，先退出 SavePilot，再从上表下载同一平台和应用类型的旧安装包。Mac 原生版解压后用旧版 `SavePilot.app` 替换「应用程序」中的同名 App。Windows 若提示已安装较高版本，先卸载应用再运行旧安装包。Linux AppImage 可直接运行旧文件，DEB 或 RPM 使用系统包管理器降级。更换应用版本只影响之后的使用，已经确认移动的文件仍在原目标目录。
+- 开发者可用 `git switch --detach v1.2.0-preview.10` 查看优化前的源码，或在网页上打开[优化前的提交](https://github.com/sambringsluck/SavePilot/commit/beb8234b6f470ea874ff36ab38ec262f713925c4)。回到主线用 `git switch main`。
 
 ## 优化前后实测
 
@@ -35,6 +44,12 @@ Mac 用户如果看到“Apple 无法验证”弹窗，可按[首次打开被拦
 | 跨平台归档，32 个定向诊断案例 | 19/32 → 30/32 | 多判对 **11 例** |
 
 前两项各运行了 7 对应用队列回放。批量扫描的计时从引擎解析命令到输出结果。第 200 份文件的比较次数来自一次配对测试。归档判定把错选目录和应归档却保留原位都算错。两版在最模糊的 6 份扫描样本上均为 0/6，真实用户文件的总体准确率仍待验证。[测试条件、失败案例与复现命令](Docs/100x-better.md)
+
+### preview.12 的地理归档修正
+
+用同一组 4 份中文地理课程 PDF（两份练习及各自的答案）对比 `preview.11` 和 `preview.12`。在空归档目录下，macOS 原生审核队列和带 PDF 文本提取的跨平台引擎都从 **0/4 提升到 4/4**。旧版各有一份误判为生物，三份建议保留原位。样本来自同两章，结果仅代表这次问题复测。
+
+识别会结合课程用途和地貌、水循环等学科线索。合成反例覆盖生物材料、包含课程词的工程记录，以及证据不足的答案页。审核界面将保留原位和同目录改名分别标示，只有实际推荐移动时才显示目录匹配信号。
 
 ## 快速体验 macOS
 
@@ -104,7 +119,7 @@ sh installers/install-linux.sh
 - ZIP/TAR/GZ：读取归档目录清单，不解压到磁盘。
 - 其他任意格式：至少使用 UTType、文件魔数、文件名、系统元数据和 Quick Look 预览进行判断。
 - 分类：内置双语关键词与 Natural Language 语义向量；自动模式在兼容系统上可使用 Apple Foundation Models；也可连接本机 Ollama。
-- 层级学科识别：当前文件有充分证据时，从“学习”下继续区分物理、数学、统计、经济学、计算机、化学、生物、历史和语言；个人画像只可以打破接近平局，不能凭空推断学科。
+- 层级学科识别：当前文件有充分证据时，从“学习”下继续区分物理、数学、统计、经济学、计算机、化学、生物、地理、历史和语言；个人画像只可以打破接近平局，不能凭空推断学科。
 - 内容感知命名：从学科、课程、单元、文档类型与作业编号组成可检索文件名；仅对低信息量原名主动建议，且需要人工确认。
 - 个性化：从已有文件夹按“近期 + 历史跨度 + 格式多样性”抽样读取真实文件内容（不只看文件名）；主题不一致时自动扩展到最多 24 个文件，并以多数文件的主主题簇抑制离群项。每个文件同时形成连接目录、实体、关键词与格式的本地超边。最终通过正文主题、共享实体/关键词、文件名/目录名和格式习惯四路排序融合，并同时检查绝对证据、第一第二名差距和文件夹一致度；证据不足或候选接近时主动保留原位。索引使用对数词频抑制模板、日志及 JSON 重复字段的干扰，并同时覆盖常用大目录和近期建立的小目录。
 - 文件关系图：跨 Desktop、Downloads 和归档根目录比较已整理与未整理文件；目录位置只是可纠正标签。启动时先按入口均衡、近期与历史跨度混合预读 96 个文件并开始出建议，再在后台扩充到 160–240 个文件并重新校准当前建议，而不是固定只取最近 80 个。同主题文件可先形成项目簇再共同选目录，词面相似但用途不同的文件形成困难负例并受到用途门控。

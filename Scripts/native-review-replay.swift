@@ -34,6 +34,12 @@ struct ReviewReplay {
         let scenario = CommandLine.arguments[2]
         let inbox = Replay.home.appendingPathComponent("Inbox", isDirectory: true)
         let model = AppModel()
+        #if REVIEW_ACTIONS
+        if scenario == "review-actions" {
+            try testReviewActions(model: model, inbox: inbox)
+            return
+        }
+        #endif
         #if SESSION_CREDENTIALS
         if scenario == "credential" {
             precondition(!model.hasDeepSeekSessionKey)
@@ -87,4 +93,49 @@ struct ReviewReplay {
         let data = try JSONSerialization.data(withJSONObject: result)
         print(String(decoding: data, as: UTF8.self))
     }
+    #if REVIEW_ACTIONS
+    @MainActor private static func testReviewActions(model: AppModel, inbox: URL) throws {
+        let fm = FileManager.default
+        let archive = Replay.home.appendingPathComponent("Archive", isDirectory: true)
+        for folder in [inbox, archive] { try fm.createDirectory(at: folder, withIntermediateDirectories: true) }
+        let source = inbox.appendingPathComponent("notes.txt")
+        try Data("fixture".utf8).write(to: source)
+        func row(_ source: URL, _ folder: URL, _ name: String? = nil) -> FileSuggestion {
+            FileSuggestion(id: UUID(), source: source, destinationFolder: folder, proposedFolderName: "",
+                reason: "fixture", summary: "", confidence: 0.9, createsFolder: false,
+                detectedAt: Date(), proposedFileName: name)
+        }
+        let keep = row(source, inbox)
+        precondition(keep.reviewAction == .keep && keep.reviewSummary == "建议保留原位")
+        model.suggestions = [keep]
+        model.confirmEditedPath(inbox.path, for: keep)
+        precondition(model.suggestions.isEmpty && model.moveHistory.isEmpty && fm.fileExists(atPath: source.path))
+
+        let rename = row(source, inbox, "review.txt")
+        precondition(rename.reviewAction == .rename && rename.action(for: inbox, name: "notes.pdf") == .keep)
+        model.suggestions = [rename]
+        model.confirmEditedPath(inbox.path, fileName: "edited.pdf", for: rename)
+        precondition(fm.fileExists(atPath: inbox.appendingPathComponent("edited.txt").path))
+        model.undoLastMove()
+        precondition(fm.fileExists(atPath: source.path))
+
+        let move = row(source, archive)
+        precondition(move.reviewAction == .move && move.action(for: archive, name: "edited.txt") == .moveAndRename)
+        model.suggestions = [move]
+        model.confirmEditedPath(archive.path, fileName: "edited.txt", for: move)
+        precondition(fm.fileExists(atPath: archive.appendingPathComponent("edited.txt").path))
+        model.undoLastMove()
+
+        let originalFolder = inbox.appendingPathComponent("Project", isDirectory: true)
+        try fm.createDirectory(at: originalFolder, withIntermediateDirectories: true)
+        let relocation = row(originalFolder, archive, "Project")
+        let dependent = row(source, relocation.finalDestinationURL)
+        model.suggestions = [relocation, dependent]
+        precondition(model.relocationPrerequisite(for: dependent)?.id == relocation.id)
+        model.confirmEditedPath(inbox.path, fileName: "Project", for: relocation)
+        precondition(model.suggestions.count == 1 && model.suggestions[0].finalDestinationFolder.path == originalFolder.path)
+        print("Passed keep, rename, extension preservation, move, edited name, undo and folder dependency retargeting.")
+    }
+    #endif
+
 }

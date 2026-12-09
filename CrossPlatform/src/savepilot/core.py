@@ -55,9 +55,28 @@ SUBJECTS = {
     "计算机": (["computer science", "computing", "计算机科学", "计算机"], ["algorithm", "data structure", "programming", "database", "network", "machine learning", "算法", "数据结构", "编程", "数据库"]),
     "化学": (["chemistry", "化学"], ["molecule", "reaction", "organic", "compound", "acid", "base", "分子", "反应", "有机", "化合物", "酸碱"]),
     "生物": (["biology", "biological", "生物学", "生物"], ["cell", "genetics", "evolution", "ecology", "dna", "protein", "细胞", "遗传", "进化", "生态"]),
+    "地理": (
+        ["geography", "地理"],
+        ["water cycle", "moisture transport", "surface runoff", "ocean salinity", "ocean current",
+         "watershed", "hydrology", "river basin", "geomorphology", "landform", "karst", "erosion",
+         "deposition", "plate tectonics", "monsoon", "cartography", "latitude", "longitude",
+         "population density", "population pyramid", "urbanisation", "urbanization",
+         "水循环", "水汽输送", "地表径流", "洋流", "海洋盐度", "海水盐度", "流域", "地貌", "喀斯特",
+         "流水侵蚀", "风沙堆积", "板块构造", "季风", "等高线", "经纬度", "人口密度", "人口迁移", "城市化", "城镇化"],
+    ),
     "历史": (["history", "historical", "world history", "global history", "历史", "世界史", "通史"], ["civilization", "empire", "ancient", "medieval", "revolution", "dynasty", "文明", "帝国", "古代", "革命", "王朝"]),
     "语言": (["language", "lang", "linguistics", "english", "chinese", "语言", "英语", "语文"], ["grammar", "vocabulary", "reading", "writing", "literature", "syntax", "语法", "词汇", "阅读", "写作"]),
 }
+
+GEOGRAPHY_LESSON_SIGNALS = (
+    "必修", "选修", "课程标准", "课标", "单元练习", "试卷", "试题", "习题", "课后作业", "练习题", "讲义", "课件", "教材", "参考答案",
+    "lesson", "worksheet", "exam", "homework", "learning objectives",
+)
+
+OPERATIONAL_REPORT_SIGNALS = (
+    "工程验收", "竣工验收", "检修记录", "调试记录", "维修工单", "commissioning report",
+    "maintenance report", "inspection report",
+)
 
 GENERAL_CATEGORIES = {
     "工作": ["interview", "resume", "meeting", "proposal", "client", "面试", "简历", "会议", "客户"],
@@ -122,6 +141,16 @@ class Suggestion:
     @property
     def changes_name(self) -> bool:
         return Path(self.source).name != self.proposed_file_name
+
+    @property
+    def changes_folder(self) -> bool:
+        return Path(self.source).resolve().parent != Path(self.destination).resolve()
+
+    @property
+    def review_label(self) -> str:
+        if self.changes_folder:
+            return f"目录匹配度 {self.confidence:.0%}"
+        return "仅建议改名" if self.changes_name else "保留原位"
 
 
 @dataclass(slots=True)
@@ -291,6 +320,58 @@ def _contains(signal: str, evidence: str, token_set: set[str]) -> bool:
     return signal in evidence if (" " in signal or not signal.isascii()) else signal in token_set
 
 
+def _geography_course_name(label: str) -> bool:
+    name = label.strip().casefold()
+    if "地理" in name:
+        return bool(re.fullmatch(
+            r"(?:高中|初中|高[一二三]|初[一二三]|大学|ap|ib)?(?:自然|人文)?地理(?:学)?"
+            r"(?:课程|课件|讲义|笔记|资料|复习|教材|习题|必修|选修|[一二三四五六0-9 ])*", name))
+    if "geography" not in name:
+        return False
+    words = re.findall(r"[^\W_]+", name)
+    allowed = {"ap", "ib", "igcse", "gcse", "a", "level", "hl", "sl", "physical", "human",
+               "world", "regional", "geography", "course", "notes", "grade"}
+    return "geography" in words and all(word in allowed or word.isdecimal() for word in words)
+
+
+def _geography_destination(folders: Iterable[Path], roots: list[Path], evidence: str) -> Path | None:
+    candidates = set(folders)
+    root_set = set(roots)
+    broad_names = ("地理", "Geography", "地理学")
+    # Direct general folders can already exist even if a cached index omitted them.
+    for root in roots:
+        for name in broad_names:
+            direct = root / name
+            if direct.is_dir() and _intent_compatible(direct.resolve(), root_set, evidence):
+                return direct
+    broad = [folder for folder in candidates if folder.name.casefold() in {"地理", "geography", "地理学"}]
+    if len(broad) == 1:
+        return broad[0]
+    if len(candidates) == 1:
+        return next(iter(candidates))
+
+    # Topic vocabulary alone doesn't identify the user's course. A course label
+    # appearing in the document can distinguish otherwise comparable folders.
+    explicit = []
+    for folder in candidates:
+        name = folder.name.casefold()
+        if folder in broad:
+            continue
+        labels = (name,)
+        if name in {"自然地理", "physical geography"}:
+            labels = ("自然地理", "physical geography")
+        elif name in {"人文地理", "human geography"}:
+            labels = ("人文地理", "human geography")
+        for label in labels:
+            pattern = re.escape(label)
+            if label.isascii():
+                pattern = r"(?<![a-z0-9])" + pattern + r"(?![a-z0-9])"
+            if re.search(pattern, evidence):
+                explicit.append(folder)
+                break
+    return explicit[0] if len(explicit) == 1 else None
+
+
 def classify_subject(title: str, body: str) -> tuple[str, float, list[str]] | None:
     title_l, body_l = title.lower(), body.lower()
     title_tokens, body_tokens = set(tokens(title_l)), set(tokens(body_l))
@@ -298,17 +379,37 @@ def classify_subject(title: str, body: str) -> tuple[str, float, list[str]] | No
     for subject, (aliases, keywords) in SUBJECTS.items():
         score, hits, title_alias, body_alias = 0.0, set(), False, False
         alias_norm = {alias.lower() for alias in aliases}
+        # A site location in a maintenance report is not a geography subject label.
+        alias_title = title_l.replace("地理位置", "") if subject == "地理" else title_l
+        alias_body = body_l.replace("地理位置", "") if subject == "地理" else body_l
         for alias in aliases:
-            if _contains(alias, title_l, title_tokens):
+            if _contains(alias, alias_title, title_tokens):
                 score += 5.0; hits.add(alias); title_alias = True
-            elif _contains(alias, body_l, body_tokens):
+            elif _contains(alias, alias_body, body_tokens):
                 score += 2.8; hits.add(alias); body_alias = True
         for keyword in keywords:
             if keyword.lower() in alias_norm:
                 continue
-            if _contains(keyword, title_l, title_tokens) or _contains(keyword, body_l, body_tokens):
-                score += 1.8 if _contains(keyword, title_l, title_tokens) else 1.0
+            in_title = _contains(keyword, title_l, title_tokens)
+            found = in_title or _contains(keyword, body_l, body_tokens)
+            if not found and subject == "地理" and keyword.isascii():
+                # Accept regular English plurals such as landforms and ocean currents.
+                in_title = _contains(keyword + "s", title_l, title_tokens)
+                found = in_title or _contains(keyword + "s", body_l, body_tokens)
+            if found:
+                score += 1.8 if in_title else 1.0
                 hits.add(keyword)
+        if subject == "地理" and not (title_alias and _geography_course_name(title_l)):
+            required_topics = 1 if title_alias or body_alias else 2
+            if len(hits - alias_norm) < required_topics or any(term in title_l for term in OPERATIONAL_REPORT_SIGNALS):
+                continue
+            lesson = next((term for term in GEOGRAPHY_LESSON_SIGNALS if _contains(term, title_l, title_tokens)), None)
+            if lesson is None:
+                lesson = next((term for term in GEOGRAPHY_LESSON_SIGNALS if _contains(term, body_l, body_tokens)), None)
+            if lesson is None:
+                continue
+            hits.add(lesson)
+            score += 2.0
         ranked.append((subject, score, sorted(hits), title_alias, body_alias))
     ranked.sort(key=lambda item: item[1], reverse=True)
     best, second = ranked[0], ranked[1]
@@ -417,11 +518,13 @@ def document_relationship(
 
 
 def specific_project_topic(path: Path, content: ExtractedContent) -> str | None:
+    if _geography_course_name(path.stem):
+        return None
     evidence = " ".join(f"{path.stem} {content.summary} {content.text[:12000]}".casefold().split())
     ignored = {
         "PDF", "DOC", "DOCX", "PPT", "PPTX", "XLS", "XLSX", "TXT",
         "FINAL", "DRAFT", "COPY", "HW", "HOMEWORK", "ANSWERS", "SENIOR", "JUNIOR",
-        "AP", "IB",
+        "AP", "IB", "IGCSE", "GCSE", "HL", "SL",
     }
     acronym = next((
         token.upper() for token in re.findall(r"[A-Za-z][A-Za-z0-9]{1,7}", path.stem)
@@ -505,7 +608,10 @@ def discover_profiles(roots: Iterable[Path], depth: int = 2) -> list[FolderProfi
             if folder in seen or not folder.is_relative_to(root): continue
             seen.add(folder)
             profile = build_profile(folder)
-            if profile: profiles.append(profile)
+            if profile:
+                profiles.append(profile)
+            elif _geography_course_name(folder.name):
+                profiles.append(FolderProfile(str(folder), {}, 0, 0.0, []))
     return profiles
 
 
@@ -608,11 +714,14 @@ def recommend_from_content(
     query = f"{content.text} {path.stem}".casefold()
     if subject:
         aliases = {subject.casefold(), *(alias.casefold() for alias in SUBJECTS[subject][0])}
-        destination = next((
+        eligible = (
             folder for profile in profile_list
-            if (folder := Path(profile.path)).name.casefold() in aliases
+            if ((folder := Path(profile.path)).name.casefold() in aliases
+                or (subject == "地理" and _geography_course_name(folder.name)))
             and folder.is_dir() and _intent_compatible(folder.resolve(), root_set, query)
-        ), None)
+        )
+        destination = (_geography_destination(eligible, resolved_roots, query)
+                       if subject == "地理" else next(eligible, None))
         if destination:
             reason = f"层级学科识别为“学习 › {subject}”，并匹配已有目录"
         else:

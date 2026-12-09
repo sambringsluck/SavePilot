@@ -158,6 +158,87 @@ class SavePilotCoreTests(unittest.TestCase):
             profile = FolderProfile(str(folder), {}, 3, 1.0, [".txt"])
             self.assertEqual(Path(recommend(source, [root], [profile]).destination), root / "物理")
 
+    def test_geography_requires_classroom_and_topic_evidence(self):
+        cases = [
+            ("拓展练习", "课程标准：凭借等高线、比例尺与地貌判断高原轮廓。", "地理"),
+            ("单元练习", "水循环、洋流与地表径流的练习题。讨论沿岸海洋生物及生态。", "地理"),
+            ("Workshop worksheet", "Compare karst landforms and fluvial erosion.", "地理"),
+            ("物种分布", "生物学教材：细胞、遗传和蛋白质是本章重点。补充了解流域。", "生物"),
+            ("设备维护报告", "泵房地理位置。监测水循环、地表径流和盐度，核对阀门。", None),
+            ("给水工程验收记录", "设备调试已完成。附培训课件：水循环、地表径流、盐度。", None),
+            ("地理位置说明", "设备位置见附图。", None),
+            ("单元练习", "按时完成以下各题。", None),
+            ("地貌", "复习资料。", None),
+        ]
+        for title, body, expected in cases:
+            with self.subTest(title=title, body=body):
+                match = classify_subject(title, body)
+                self.assertEqual(match[0] if match else None, expected)
+
+    def test_geography_uses_existing_subject_folder(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            base = Path(temporary).resolve()
+            archive = base / "Archive"
+            geo = archive / "Courses" / "IGCSE Physical Geography Grade 9"
+            geo.mkdir(parents=True)
+            source = base / "单元练习.txt"
+            source.write_text("读图比较流水侵蚀、喀斯特和风沙堆积过程。", encoding="utf-8")
+            self.assertEqual(Path(recommend(source, [archive], []).destination), geo)
+            for name in ("IGCSE Geography Worksheet.txt", "IB Geography HL.txt", "GEOGRAPHY.txt"):
+                course = base / name
+                course.write_text("Geography lesson on cartography and latitude.")
+                self.assertEqual(Path(recommend(course, [archive], []).destination), geo)
+
+    def test_geography_course_selection_is_order_independent(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            base = Path(temporary).resolve()
+            archive = base / "Archive"
+            courses = [archive / "Physical Geography", archive / "Human Geography"]
+            for folder in courses:
+                folder.mkdir(parents=True)
+            profiles = [FolderProfile(str(p), {}, 0, 0.0, []) for p in courses]
+            source = base / "课后练习.txt"
+            generic_body = "单元练习：用水循环和地表径流解释流域水量的变化。"
+            for ordered in (profiles, list(reversed(profiles))):
+                source.write_text(generic_body, encoding="utf-8")
+                result = recommend(source, [archive], ordered)
+                self.assertEqual(Path(result.destination), archive / "地理")
+                self.assertTrue(result.creates_folder)
+
+                source.write_text("自然地理课程：" + generic_body, encoding="utf-8")
+                self.assertEqual(Path(recommend(source, [archive], ordered).destination), courses[0])
+
+            general = archive / "Geography"
+            general.mkdir()
+            source.write_text(generic_body, encoding="utf-8")
+            self.assertEqual(Path(recommend(source, [archive], profiles).destination), general)
+
+    def test_review_distinguishes_rename_only_from_abstention(self):
+        from savepilot import desktop_bridge
+
+        with tempfile.TemporaryDirectory() as temporary:
+            base = Path(temporary).resolve()
+            root = base / "Archive"
+            root.mkdir()
+            for filename, body, expected_label, actionable in [
+                ("scan4.txt", "receipt purchase", "仅建议改名", True),
+                ("notes.txt", "Revised once this morning.", "保留原位", False),
+                ("homework.txt", "Physics mechanics energy force", None, True),
+            ]:
+                with self.subTest(filename=filename):
+                    source = base / filename
+                    source.write_text(body, encoding="utf-8")
+                    result = recommend(source, [root], [])
+                    payload = desktop_bridge._suggestion_payload(source, [root], [])
+                    self.assertEqual(payload["actionable"], actionable)
+                    if expected_label:
+                        self.assertEqual(result.review_label, expected_label)
+                        self.assertFalse(result.changes_folder)
+                        self.assertEqual(payload["changes_name"], expected_label == "仅建议改名")
+                    else:
+                        self.assertTrue(result.changes_folder)
+                        self.assertIn("%", result.review_label)
+
     def test_physics_subject_and_filename(self):
         content = ExtractedContent(
             "AP Physics C: Mech-1 Homework #3 force motion energy momentum",

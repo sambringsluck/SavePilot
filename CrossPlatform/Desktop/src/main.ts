@@ -5,6 +5,7 @@ import { isEnabled, enable, disable } from "@tauri-apps/plugin-autostart";
 import { isPermissionGranted, requestPermission, sendNotification } from "@tauri-apps/plugin-notification";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { load } from "@tauri-apps/plugin-store";
+import { reviewAction, reviewBadge } from "./review";
 import "./styles.css";
 
 type Suggestion = {
@@ -131,7 +132,7 @@ async function analyzePath(path: string): Promise<void> {
     render();
     let allowed = await isPermissionGranted();
     if (!allowed) allowed = (await requestPermission()) === "granted";
-    if (allowed) sendNotification({ title: "SavePilot 有一条新建议", body: `${basename(path)} → ${basename(suggestion.destination)}` });
+    if (allowed) sendNotification({ title: "SavePilot 有一条新建议", body: `${basename(path)} → ${reviewAction(suggestion) === "rename" ? suggestion.proposed_file_name : basename(suggestion.destination)}` });
   } catch {
     // Temporary files and incomplete downloads are expected to disappear while being observed.
   }
@@ -275,12 +276,18 @@ function welcomeView(): string {
 function detailView(suggestion?: Suggestion): string {
   if (!suggestion) return `<section class="empty"><div class="empty-icon">✓</div><h2>暂时没有待处理建议</h2><p>SavePilot 会继续在后台关注你选择的文件夹。</p><button class="secondary" id="scan-empty">扫描现有文件</button></section>`;
   return `<section class="detail">
-    <header class="file-header"><div><p class="eyebrow">正在审核</p><h2 title="${escapeHtml(suggestion.source)}">${escapeHtml(basename(suggestion.source))}</h2><p title="${escapeHtml(dirname(suggestion.source))}">${escapeHtml(dirname(suggestion.source))}</p></div><span class="confidence">${Math.round(suggestion.confidence * 100)}%</span></header>
+    <header class="file-header"><div><p class="eyebrow">正在审核</p><h2 title="${escapeHtml(suggestion.source)}">${escapeHtml(basename(suggestion.source))}</h2><p title="${escapeHtml(dirname(suggestion.source))}">${escapeHtml(dirname(suggestion.source))}</p></div><span id="review-badge" class="confidence">${reviewBadge(suggestion)}</span></header>
     <div class="card destination-card"><label for="destination">推荐存放位置</label><div class="path-autocomplete"><input id="destination" value="${escapeHtml(suggestion.destination)}" spellcheck="false" autocomplete="off"><div class="path-suggestions" id="path-suggestions"></div></div><p>${suggestion.creates_folder ? "＋ 将新建文件夹　" : ""}${escapeHtml(suggestion.reason)}</p></div>
     <div class="card"><label for="filename">文件名</label><input id="filename" value="${escapeHtml(suggestion.proposed_file_name)}" spellcheck="false"><p>${suggestion.changes_name ? `建议从“${escapeHtml(basename(suggestion.source))}”重命名` : "文件名清晰，无需额外判断"}</p></div>
     <div class="card"><label>识别到的内容</label><p class="summary">${escapeHtml(suggestion.summary || "没有可显示的摘要")}</p><div class="signals">${suggestion.signals.map(signal => `<span>${escapeHtml(signal)}</span>`).join("")}</div></div>
-    <footer class="actions"><button class="ghost" id="dismiss">保留原位</button><button class="primary" id="confirm">确认</button></footer>
+    <footer class="actions"><button class="ghost" id="dismiss">${reviewAction(suggestion) === "rename" ? "保留原名" : "保留原位"}</button><button class="primary" id="confirm">确认</button></footer>
   </section>`;
+}
+
+function updateReviewBadge(destination: string): void {
+  const selected = suggestions.find(item => item.source === selectedSource);
+  const badge = document.querySelector<HTMLElement>("#review-badge");
+  if (selected && badge) badge.hidden = destination.trim() !== selected.destination;
 }
 
 function renderPathSuggestions(input?: HTMLInputElement): void {
@@ -294,7 +301,10 @@ function renderPathSuggestions(input?: HTMLInputElement): void {
     button.addEventListener("mousedown", event => event.preventDefault());
     button.addEventListener("click", () => {
       const destination = document.querySelector<HTMLInputElement>("#destination");
-      if (destination) destination.value = button.dataset.pathSuggestion ?? destination.value;
+      if (destination) {
+        destination.value = button.dataset.pathSuggestion ?? destination.value;
+        updateReviewBadge(destination.value);
+      }
       folderPathSuggestions = [];
       renderPathSuggestions(destination ?? undefined);
     });
@@ -305,6 +315,7 @@ function bindPathAutocomplete(): void {
   const input = document.querySelector<HTMLInputElement>("#destination");
   if (!input) return;
   input.addEventListener("input", () => {
+    updateReviewBadge(input.value);
     if (pathSearchTimer !== undefined) window.clearTimeout(pathSearchTimer);
     const searchSequence = ++pathSearchSequence;
     const query = input.value.trim();
@@ -338,7 +349,7 @@ function appView(): string {
   return `<div class="shell">
     <aside><div class="sidebar-brand"><div class="brand-mark small"><span></span></div><strong>SavePilot</strong></div>
       <button class="nav active"><span>⌁</span>审核队列 <b>${suggestions.length}</b></button>
-      <div class="queue">${suggestions.map(item => `<button class="queue-item ${item.source === selectedSource ? "selected" : ""}" data-source="${escapeHtml(item.source)}"><strong>${escapeHtml(basename(item.source))}</strong><span>→ ${escapeHtml(basename(item.destination))}</span></button>`).join("")}</div>
+      <div class="queue">${suggestions.map(item => `<button class="queue-item ${item.source === selectedSource ? "selected" : ""}" data-source="${escapeHtml(item.source)}"><strong>${escapeHtml(basename(item.source))}</strong><span>→ ${escapeHtml(reviewAction(item) === "rename" ? item.proposed_file_name : basename(item.destination))}</span></button>`).join("")}</div>
       <div class="sidebar-bottom"><button class="nav" id="scan">↻　${scanning ? "扫描中…" : "扫描现有文件"}</button><button class="nav" id="settings">⚙　设置</button></div>
     </aside>
     <main class="workspace"><div class="topbar"><span class="status-dot"></span><span>后台监听中</span>${availableUpdate ? `<button class="update-badge" id="show-update" title="下载 ${escapeHtml(availableUpdate.version)}"><i></i>新版本</button>` : ""}<button class="icon-button" id="refresh-doctor" title="检查增强功能">✦</button></div>${detailView(selected)}</main>

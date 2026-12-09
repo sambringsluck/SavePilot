@@ -63,6 +63,13 @@ enum AcademicSubjectClassifier {
         .init(folder: "生物", aliases: ["biology", "biological", "生物学", "生物"], keywords: [
             "cell", "genetics", "evolution", "ecology", "organism", "dna", "protein", "enzyme", "细胞", "遗传", "进化", "生态", "蛋白质"
         ]),
+        .init(folder: "地理", aliases: ["geography", "地理"], keywords: [
+            "watershed", "hydrology", "river basin", "surface runoff", "water cycle", "ocean salinity", "ocean current",
+            "geomorphology", "landform", "karst", "erosion", "deposition", "plate tectonics", "monsoon",
+            "cartography", "latitude", "longitude", "population density", "population pyramid", "urbanisation", "urbanization",
+            "水循环", "水汽输送", "地表径流", "流域", "洋流", "海水盐度", "海洋盐度", "地貌", "喀斯特", "流水侵蚀", "风沙堆积",
+            "板块构造", "季风", "等高线", "经纬度", "人口密度", "人口迁移", "城市化", "城镇化"
+        ]),
         .init(folder: "历史", aliases: ["history", "historical", "world history", "global history", "历史", "世界史", "通史"], keywords: [
             "civilization", "empire", "ancient", "medieval", "revolution", "dynasty", "war", "文明", "帝国", "古代", "中世纪", "革命", "王朝"
         ]),
@@ -92,7 +99,7 @@ enum AcademicSubjectClassifier {
     ) -> AcademicSubjectMatch? {
         let title = Evidence(title)
         let body = Evidence(body)
-        let ranked = subjects.map { subject -> (Subject, Double, Int, Bool, Bool, [String]) in
+        let ranked = subjects.compactMap { subject -> (Subject, Double, Int, Bool, Bool, [String])? in
             var score = 0.0
             var hits = Set<String>()
             var titleAlias = false
@@ -114,6 +121,19 @@ enum AcademicSubjectClassifier {
                     score += inTitle ? 1.8 : 1.0
                     hits.insert(keyword)
                 }
+            }
+            if subject.folder == "地理", !(titleAlias && isGeographyFolderLabel(title.text)) {
+                // Hydrology and landforms also occur in engineering reports,
+                // travel, and biology. Require document purpose as separate
+                // evidence before interpreting these terms as coursework.
+                let topicCount = hits.subtracting(subject.aliases).count
+                let requiredTopics = titleAlias || bodyAlias ? 1 : 2
+                guard topicCount >= requiredTopics,
+                      !operationalTitles.contains(where: { title.contains($0) }),
+                      let purpose = courseSignals.first(where: { title.contains($0) || body.contains($0) })
+                else { return nil }
+                hits.insert(purpose)
+                score += 2
             }
             // Personal history can break a close tie, but it can never create
             // a subject match without at least two current-file signals.
@@ -148,9 +168,68 @@ enum AcademicSubjectClassifier {
         )
     }
 
+    private static let folderAliases = Dictionary(uniqueKeysWithValues: subjects.map {
+        ($0.folder, [$0.folder] + $0.aliases)
+    })
+
     static func aliases(for folderName: String) -> [String] {
-        guard let subject = subjects.first(where: { $0.folder == folderName }) else { return [] }
-        return [subject.folder] + subject.aliases
+        folderAliases[folderName] ?? []
+    }
+
+    private static let courseSignals = [
+        "课程标准", "课标", "必修", "选修", "单元练习", "参考答案", "练习题", "试题", "试卷", "习题", "课后作业",
+        "教学目标", "学习目标", "课件", "课本", "教材", "讲义", "考点", "模拟考试",
+        "worksheet", "homework", "textbook", "lesson", "lecture", "syllabus", "exam", "learning objectives", "answer key"
+    ]
+
+    private static let operationalTitles = [
+        "工程验收", "施工记录", "检修", "巡检", "运维", "操作规程", "报价", "commissioning", "maintenance", "service manual"
+    ]
+
+    static func folderLabel(_ name: String, matchesSubject subject: String) -> Bool {
+        let label = name.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+        if subject == "地理" { return isGeographyFolderLabel(label) }
+        return aliases(for: subject).contains { alias in
+            alias.contains(where: { !$0.isASCII }) ? label.contains(alias) : label == alias
+        }
+    }
+
+    static func geographyDestination(in folders: [URL], title: String, body: String) -> URL? {
+        let courses = folders.filter { folderLabel($0.lastPathComponent, matchesSubject: "地理") }
+        let general: Set<String> = ["地理", "地理学", "geography"]
+        if let broad = courses.filter({ general.contains($0.lastPathComponent.lowercased()) })
+            .min(by: { ($0.pathComponents.count, $0.path) < ($1.pathComponents.count, $1.path) }) {
+            return broad
+        }
+        guard courses.count > 1 else { return courses.first }
+        let titleEvidence = Evidence(title)
+        let bodyEvidence = Evidence(body)
+        let explicitlyNamed = courses.filter { folder in
+            let label = folder.lastPathComponent.lowercased()
+                .split { !$0.isLetter && !$0.isNumber }.joined(separator: " ")
+            let labels: [String]
+            switch label {
+            case "physical geography", "自然地理": labels = ["physical geography", "自然地理"]
+            case "human geography", "人文地理": labels = ["human geography", "人文地理"]
+            default: labels = [label]
+            }
+            return labels.contains { titleEvidence.contains($0) || bodyEvidence.contains($0) }
+        }
+        return explicitlyNamed.count == 1 ? explicitlyNamed[0] : nil
+    }
+
+    private static func isGeographyFolderLabel(_ name: String) -> Bool {
+        // Match a whole course label. A map database or a company address
+        // directory containing "地理位置" is not a school subject folder.
+        if name.contains("地理") {
+            return name.range(of: #"^(?:高中|初中|高[一二三]|初[一二三]|大学|AP|IB)?(?:自然|人文)?地理(?:学)?(?:课程|课件|讲义|笔记|资料|复习|教材|习题|练习|试卷|作业|必修|选修|[一二三四五六0-9 ]+)*$"#,
+                              options: [.regularExpression, .caseInsensitive]) != nil
+        }
+        guard name.contains("geography") else { return false }
+        let words = name.lowercased().split { !$0.isLetter && !$0.isNumber }
+        let courseWords: Set<Substring> = ["ap", "ib", "igcse", "gcse", "a", "level", "hl", "sl", "physical", "human",
+                                            "world", "regional", "geography", "course", "notes", "grade", "worksheet", "textbook", "exam"]
+        return words.contains("geography") && words.allSatisfy { courseWords.contains($0) || $0.allSatisfy(\.isNumber) }
     }
 
     // Match inflections only for known subject keywords. Alias and decision

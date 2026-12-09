@@ -50,6 +50,64 @@ struct FileSuggestion: Identifiable, Hashable {
         self.proposedFileName = proposedFileName ?? source.lastPathComponent
     }
 
+    enum ReviewAction {
+        case keep, rename, move, moveAndRename
+
+        var moves: Bool { self == .move || self == .moveAndRename }
+
+        var confirmationLabel: String {
+            switch self {
+            case .keep: return "确认保留原位"
+            case .rename: return "确认改名"
+            case .move: return "确认移动"
+            case .moveAndRename: return "确认移动并改名"
+            }
+        }
+    }
+
+    var reviewAction: ReviewAction { action(for: finalDestinationFolder, name: proposedFileName) }
+
+    func action(for folder: URL, name: String) -> ReviewAction {
+        let moves = source.deletingLastPathComponent().standardizedFileURL.path != folder.standardizedFileURL.path
+        let renames = normalizedFileName(name) != source.lastPathComponent
+        switch (moves, renames) {
+        case (false, false): return .keep
+        case (false, true): return .rename
+        case (true, false): return .move
+        case (true, true): return .moveAndRename
+        }
+    }
+
+    var reviewSummary: String {
+        switch reviewAction {
+        case .keep: return "建议保留原位"
+        case .rename: return "原位改名为“\(normalizedFileName(proposedFileName))”"
+        case .move: return "移至 \(finalDestinationFolder.lastPathComponent)"
+        case .moveAndRename: return "移至 \(finalDestinationFolder.lastPathComponent) 并改名"
+        }
+    }
+
+    func normalizedFileName(_ rawName: String) -> String {
+        let trimmed = rawName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed != source.lastPathComponent else { return source.lastPathComponent }
+        var name = URL(fileURLWithPath: trimmed).lastPathComponent
+        name = name.replacingOccurrences(of: #"[/:\\\x00-\x1F]"#, with: "_", options: .regularExpression)
+            .trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: ".")))
+        guard !name.isEmpty else { return source.lastPathComponent }
+        let isDirectory = (try? source.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
+        if isDirectory { return String(name.prefix(180)) }
+        let originalExtension = source.pathExtension
+        if !originalExtension.isEmpty {
+            let candidate = URL(fileURLWithPath: name)
+            let base = candidate.pathExtension.isEmpty
+                ? candidate.lastPathComponent
+                : candidate.deletingPathExtension().lastPathComponent
+            name = "\(String(base.prefix(160))).\(originalExtension)"
+            return name
+        }
+        return String(name.prefix(180))
+    }
+
     var finalDestinationFolder: URL {
         createsFolder
             ? destinationFolder.appendingPathComponent(proposedFolderName, isDirectory: true)

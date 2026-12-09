@@ -1,0 +1,66 @@
+name: Publish tested preview
+
+on:
+  workflow_dispatch:
+    inputs:
+      title:
+        description: Release title
+        required: true
+      notes:
+        description: Release notes (Markdown)
+        required: true
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency: publish-preview
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RELEASE_TITLE: ${{ inputs.title }}
+      RELEASE_NOTES: ${{ inputs.notes }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Collect successful builds for this main commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          for workflow in cross-platform.yml macos-app.yml desktop-app.yml; do
+            run_id=$(gh run list --workflow "$workflow" --branch main --event push --commit "$GITHUB_SHA" \
+              --json databaseId,conclusion --jq '[.[] | select(.conclusion == "success")][0].databaseId // empty')
+            if [[ -z "$run_id" ]]; then
+              echo "::error::Waiting for a successful $workflow build of $GITHUB_SHA. Retry once CI passes."
+              exit 1
+            fi
+            if [[ "$workflow" != cross-platform.yml ]]; then
+              gh run download "$run_id" --dir "artifacts/$workflow"
+            fi
+          done
+      - name: Verify all installers and publish them together
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag=$(python3 -c 'import plistlib; print(plistlib.load(open("Resources/Info.plist", "rb"))["SavePilotReleaseTag"])')
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-preview\.[0-9]+$ ]]
+          existing=$(git ls-remote origin "refs/tags/$tag")
+          if [[ -n "$existing" ]]; then
+            echo "::error::The tag $tag already exists. Existing releases are preserved."
+            exit 1
+          fi
+          mkdir packages
+          for suffix in zip zip.sha256 dmg exe msi AppImage deb rpm; do
+            mapfile -d '' found < <(find artifacts -type f -name "*.$suffix" -print0)
+            [[ ${#found[@]} == 1 && -s "${found[0]}" ]] || { echo "::error::Expected one nonempty .$suffix file"; exit 1; }
+            cp -- "${found[0]}" packages/
+          done
+          (cd packages && sha256sum --check SavePilot-macOS.zip.sha256)
+          (cd packages && sha256sum -- *.zip *.dmg *.exe *.msi *.AppImage *.deb *.rpm > SHA256SUMS.txt)
+          printf '%s\n' "$RELEASE_NOTES" > release-notes.md
+          gh release create "$tag" packages/* --target "$GITHUB_SHA" --prerelease \
+            --title "$RELEASE_TITLE" --notes-file release-notes.md

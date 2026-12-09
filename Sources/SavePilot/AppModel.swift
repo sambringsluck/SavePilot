@@ -8,6 +8,7 @@ final class AppModel: ObservableObject {
     @Published var watchedFolders: [WatchedFolder] = []
     @Published var destinationRoots: [DestinationRoot] = []
     @Published var suggestions: [FileSuggestion] = []
+    @Published var selectedSuggestionID: UUID?
     @Published var ignoredPaths: Set<String> = []
     @Published var moveHistory: [MoveRecord] = []
     @Published var state: ReviewState = .waiting
@@ -252,7 +253,8 @@ final class AppModel: ObservableObject {
     }
 
     func copyPreSaveDestination() {
-        guard let path = preSaveHint?.finalDestinationFolder.path else { return }
+        guard let hint = preSaveHint, hint.reviewAction.moves else { return }
+        let path = hint.finalDestinationFolder.path
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(path, forType: .string)
     }
@@ -396,10 +398,7 @@ final class AppModel: ObservableObject {
                     ? queued.finalDestinationURL
                     : nil
             }
-            let approvedFileName = normalizedFileName(
-                rawFileName ?? suggestion.proposedFileName,
-                source: suggestion.source
-            )
+            let approvedFileName = suggestion.normalizedFileName(rawFileName ?? suggestion.proposedFileName)
             learningStore.record(
                 source: suggestion.source,
                 summary: suggestion.summary,
@@ -408,8 +407,13 @@ final class AppModel: ObservableObject {
                 approvedFileName: approvedFileName
             )
             learningSummary = learningStore.summary
-            if suggestion.source.deletingLastPathComponent().standardizedFileURL == suggestion.finalDestinationFolder.standardizedFileURL,
-               approvedFileName == suggestion.source.lastPathComponent {
+            if suggestion.action(for: suggestion.finalDestinationFolder, name: approvedFileName) == .keep {
+                if let plannedDirectoryPath {
+                    suggestions = SuggestionDependencyResolver.retargetDependents(
+                        in: suggestions, from: plannedDirectoryPath, to: suggestion.source,
+                        reasonSuffix: "；已保留原文件夹，目标已同步为当前位置"
+                    )
+                }
                 removeSuggestion(suggestion)
                 state = suggestions.isEmpty ? .waiting : .ready
                 Task { await updateKnowledgeProfile(for: suggestion.finalDestinationFolder) }
@@ -439,28 +443,9 @@ final class AppModel: ObservableObject {
         }
     }
 
-    func chooseAndConfirm(_ suggestion: FileSuggestion) {
-        guard let folder = chooseFolder(prompt: "选择最终存放位置"), canReview(suggestion) else { return }
-        if folder.standardizedFileURL != suggestion.finalDestinationFolder.standardizedFileURL {
-            learningStore.recordRejection(
-                source: suggestion.source,
-                summary: suggestion.summary,
-                destination: suggestion.finalDestinationFolder
-            )
-        }
-        let updated = FileSuggestion(
-            id: suggestion.id,
-            source: suggestion.source,
-            destinationFolder: folder,
-            proposedFolderName: "",
-            reason: "由你手动选择",
-            summary: suggestion.summary,
-            confidence: 1,
-            createsFolder: false,
-            detectedAt: suggestion.detectedAt,
-            proposedFileName: suggestion.proposedFileName
-        )
-        confirm(updated)
+    func chooseAndConfirm(_ suggestion: FileSuggestion, fileName: String? = nil) {
+        guard let folder = chooseFolder(prompt: "选择最终存放位置") else { return }
+        confirmEditedPath(folder.path, fileName: fileName, for: suggestion)
     }
 
     func confirmEditedPath(_ rawPath: String, fileName: String? = nil, for suggestion: FileSuggestion) {
@@ -472,13 +457,13 @@ final class AppModel: ObservableObject {
             return
         }
         let folder = URL(fileURLWithPath: expanded, isDirectory: true).standardizedFileURL
-        if folder != suggestion.finalDestinationFolder.standardizedFileURL {
-            learningStore.recordRejection(
-                source: suggestion.source,
-                summary: suggestion.summary,
-                destination: suggestion.finalDestinationFolder
-            )
+        if folder.path == suggestion.finalDestinationFolder.standardizedFileURL.path {
+            confirm(suggestion, fileName: fileName)
+            return
         }
+        learningStore.recordRejection(
+            source: suggestion.source, summary: suggestion.summary, destination: suggestion.finalDestinationFolder
+        )
         let updated = FileSuggestion(
             id: suggestion.id,
             source: suggestion.source,
@@ -489,7 +474,7 @@ final class AppModel: ObservableObject {
             confidence: 1,
             createsFolder: !FileManager.default.fileExists(atPath: folder.path),
             detectedAt: suggestion.detectedAt,
-            proposedFileName: fileName ?? suggestion.proposedFileName
+            proposedFileName: suggestion.proposedFileName
         )
         confirm(updated, fileName: fileName)
     }
@@ -557,24 +542,6 @@ final class AppModel: ObservableObject {
         userProfileSummary = userProfileStore.snapshot.summary
     }
 
-    private func normalizedFileName(_ rawName: String, source: URL) -> String {
-        var name = URL(fileURLWithPath: rawName.trimmingCharacters(in: .whitespacesAndNewlines)).lastPathComponent
-        name = name.replacingOccurrences(of: #"[/:\\\x00-\x1F]"#, with: "_", options: .regularExpression)
-            .trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: ".")))
-        guard !name.isEmpty else { return source.lastPathComponent }
-        let isDirectory = (try? source.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
-        if isDirectory { return String(name.prefix(180)) }
-        let originalExtension = source.pathExtension
-        if !originalExtension.isEmpty {
-            let candidate = URL(fileURLWithPath: name)
-            let base = candidate.pathExtension.isEmpty
-                ? candidate.lastPathComponent
-                : candidate.deletingPathExtension().lastPathComponent
-            name = "\(String(base.prefix(160))).\(originalExtension)"
-            return name
-        }
-        return String(name.prefix(180))
-    }
 
     func useDeepSeekKeyForSession() {
         let key = deepSeekAPIKeyDraft.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -1048,7 +1015,7 @@ final class AppModel: ObservableObject {
             source: fallback.source,
             destinationFolder: fallback.destinationFolder,
             proposedFolderName: fallback.proposedFolderName,
-            reason: "学科边界校验：正文以 \(Int(academicTopic.confidence * 100))% 置信度识别为“\(academicTopic.folderName)”，已拒绝冲突的“\(destinationTopic.folderName)”目录候选。\(fallback.reason)",
+            reason: "学科边界校验：正文匹配“\(academicTopic.folderName)”，已拒绝冲突的“\(destinationTopic.folderName)”目录候选。\(fallback.reason)",
             summary: fallback.summary,
             confidence: academicTopic.confidence,
             createsFolder: fallback.createsFolder,
@@ -1073,7 +1040,7 @@ final class AppModel: ObservableObject {
             source: fallback.source,
             destinationFolder: fallback.destinationFolder,
             proposedFolderName: fallback.proposedFolderName,
-            reason: "内容用途边界：以 \(Int(contentIntent.confidence * 100))% 置信度识别为“\(contentIntent.folderName)”（\(contentIntent.evidence.joined(separator: "、"))），已拒绝用途不兼容的目录候选。\(fallback.reason)",
+            reason: "内容用途边界：正文用途匹配“\(contentIntent.folderName)”（\(contentIntent.evidence.joined(separator: "、"))），已拒绝用途不兼容的目录候选。\(fallback.reason)",
             summary: fallback.summary,
             confidence: contentIntent.confidence,
             createsFolder: fallback.createsFolder,
@@ -1377,6 +1344,7 @@ final class AppModel: ObservableObject {
 
     private func handleSavePanel(_ context: SavePanelContext?) async {
         accessibilityGranted = SavePanelObserver.accessibilityGranted
+        if activeSavePanel != context { preSaveHint = nil }
         activeSavePanel = context
         guard let context, let filename = context.proposedFilename, !filename.isEmpty else {
             preSaveHint = nil
@@ -1392,9 +1360,10 @@ final class AppModel: ObservableObject {
         )
         let roots = effectiveDestinationURLs()
         let suggestionEngine = engine
-        preSaveHint = await Task.detached(priority: .utility) {
+        let hint = await Task.detached(priority: .utility) {
             suggestionEngine.suggest(for: source, content: provisional, roots: roots)
         }.value
+        if activeSavePanel == context { preSaveHint = hint }
     }
 
     private func chooseFolder(prompt: String) -> URL? {

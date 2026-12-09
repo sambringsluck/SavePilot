@@ -9,6 +9,7 @@ struct SavePilotSelfTest {
     static func main() throws {
         try testExistingFolderSuggestion()
         try testNewFolderSuggestion()
+        try testGeographyDestinations()
         try testStableHistoryFolderSuggestion()
         try testPersonalMemoryAndNovelThemeThreshold()
         try testFolderThemeAudit()
@@ -42,7 +43,7 @@ struct SavePilotSelfTest {
         try testGeneralEvidenceArbitration()
         try testFolderPathAutocomplete()
         try testDeepSeekConnectionPayload()
-        print("SavePilot self-test: 35/35 passed")
+        print("SavePilot self-test: 36/36 passed")
     }
 
     private static func testExistingFolderSuggestion() throws {
@@ -76,6 +77,79 @@ struct SavePilotSelfTest {
               clusteredSuggestion.finalDestinationFolder.deletingLastPathComponent().standardizedFileURL
                 == root.standardizedFileURL
         else { throw SelfTestError.failed("new folder threshold") }
+    }
+
+    private static func testGeographyDestinations() throws {
+        let cases: [(String, String, String?)] = [
+            ("章节练习", "课程标准：结合图表解释水循环、水汽输送、地表径流和海水盐度。海洋生物受到生态变化影响。", "地理"),
+            ("单元练习", "参考答案：描述喀斯特地貌，说明流水侵蚀及风沙堆积的过程。", "地理"),
+            ("map-skills", "Worksheet on latitude, longitude and cartography.", "地理"),
+            ("urban-regions", "Exam: explain urbanization and population density.", "地理"),
+            ("地貌", "喀斯特、流水侵蚀及风沙堆积的工程影响。", nil),
+            ("排水工程验收记录", "对照参考答案，现场复核水循环、水汽输送和地表径流。", nil),
+            ("扫描", "施工监测记录：核查流域、地表径流、季风。", nil),
+            ("biology", "Lesson on DNA, cell division and protein synthesis in organisms from a river basin.", "生物"),
+            ("课程练习", "请在学习目标旁签字。", nil),
+            ("地理位置", "仓库编号及交接人。", nil),
+            ("biogeography-catalogue", "Shelf locations are listed on the first page.", nil)
+        ]
+        for (title, body, expected) in cases {
+            guard AcademicSubjectClassifier.classify(title: title, body: body)?.folderName == expected else {
+                throw SelfTestError.failed("geography subject evidence: " + title)
+            }
+        }
+        let root = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let course = root.appendingPathComponent("IB Geography HL", isDirectory: true)
+        let unrelated = root.appendingPathComponent("客户地理位置记录", isDirectory: true)
+        for folder in [course, unrelated] {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        }
+        let engine = SuggestionEngine()
+        let subject = "地理"
+        guard engine.destination(course, matchesCategoryNamed: subject),
+              !engine.destination(unrelated, matchesCategoryNamed: subject)
+        else { throw SelfTestError.failed("geography folder labels") }
+        let lesson = ExtractedContent(text: cases[0].1, kind: "text", summary: "")
+        let source = root.appendingPathComponent("课后资料.pdf")
+        guard engine.suggest(for: source, content: lesson, roots: [root], allowCreatingFolder: true)
+                .finalDestinationFolder.standardizedFileURL == course.standardizedFileURL
+        else { throw SelfTestError.failed("reuse existing geography course folder") }
+        let service = root.appendingPathComponent("geography-maintenance.txt")
+        let log = ExtractedContent(text: "Pump calibration and river basin inspection.", kind: "text", summary: "")
+        guard engine.suggest(for: service, content: log, roots: [root])
+                .finalDestinationFolder.standardizedFileURL != course.standardizedFileURL
+        else { throw SelfTestError.failed("mapping service name is not a geography course") }
+        try FileManager.default.removeItem(at: course)
+        try FileManager.default.createDirectory(at: root.appendingPathComponent("学习"), withIntermediateDirectories: true)
+        let proposal = engine.suggest(for: root.appendingPathComponent("hw7.pdf"), content: lesson,
+                                     roots: [root], allowCreatingFolder: true)
+        guard proposal.createsFolder, proposal.proposedFolderName == subject else {
+            throw SelfTestError.failed("prefer specific geography over generic study folder")
+        }
+        let physical = root.appendingPathComponent("Physical Geography", isDirectory: true)
+        let human = root.appendingPathComponent("Human Geography", isDirectory: true)
+        for folder in [human, physical] {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        }
+        let generic = root.appendingPathComponent("Geography notes.pdf")
+        let provisional = ExtractedContent(text: "Geography notes.pdf Preview", kind: "保存面板预判", summary: "")
+        let undecided = engine.suggest(for: generic, content: provisional, roots: [root])
+        let broadProposal = engine.suggest(for: generic, content: lesson, roots: [root], allowCreatingFolder: true)
+        guard undecided.finalDestinationFolder.standardizedFileURL == root.standardizedFileURL,
+              broadProposal.createsFolder, broadProposal.proposedFolderName == subject else {
+            throw SelfTestError.failed("two specialized geography folders need specific evidence")
+        }
+        let named = ExtractedContent(text: "自然地理课程：地貌、季风及水循环。", kind: "text", summary: "")
+        guard engine.suggest(for: generic, content: named, roots: [root]).finalDestinationFolder.standardizedFileURL == physical.standardizedFileURL else {
+            throw SelfTestError.failed("use an explicitly named geography course")
+        }
+        let general = root.appendingPathComponent("Geography", isDirectory: true)
+        try FileManager.default.createDirectory(at: general, withIntermediateDirectories: true)
+        guard engine.suggest(for: generic, content: lesson, roots: [root])
+            .finalDestinationFolder.standardizedFileURL == general.standardizedFileURL else {
+            throw SelfTestError.failed("prefer an existing general geography folder")
+        }
     }
 
     private static func testStableHistoryFolderSuggestion() throws {

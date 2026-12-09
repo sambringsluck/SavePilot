@@ -59,11 +59,29 @@ struct SuggestionEngine {
         let existingFolders = discoverFolders(in: roots, excludingFolders: excludingFolders)
         // An identifiable document purpose (such as a receipt for course books)
         // constrains both the category and eligible fallback destinations.
-        let eligibleFolders = contentIntent.map { intent in
-            existingFolders.filter { self.destination($0, matchesCategoryNamed: intent.folderName) }
-        } ?? existingFolders
-        let existing = bestAcademicFolder(match: academic, folders: eligibleFolders)
-            ?? bestExistingFolder(category: category, evidence: retrievalEvidence, folders: eligibleFolders, sourceExtension: source.pathExtension.lowercased())
+        let eligibleFolders = existingFolders.filter { folder in
+            if let contentIntent { return self.destination(folder, matchesCategoryNamed: contentIntent.folderName) }
+            let name = folder.lastPathComponent.lowercased()
+            if academic?.folderName != "地理", AcademicSubjectClassifier.folderLabel(name, matchesSubject: "地理") {
+                // A filename such as "geography-maintenance" can name a mapping
+                // service. The academic destination needs coursework evidence.
+                return false
+            }
+            // An unqualified study inbox should not absorb a well-supported
+            // specific subject when the user can review a new subject folder.
+            return academic == nil || !allowCreatingFolder || !Self.generalStudyFolders.contains(name)
+        }
+        let existing: URL?
+        if academic?.folderName == "地理" {
+            // The lexical fallback would select a course solely because its
+            // name shares "geography" with every other course on this list.
+            existing = AcademicSubjectClassifier.geographyDestination(
+                in: eligibleFolders, title: retrievalEvidence, body: content.text
+            )
+        } else {
+            existing = bestAcademicFolder(match: academic, folders: eligibleFolders)
+                ?? bestExistingFolder(category: category, evidence: retrievalEvidence, folders: eligibleFolders, sourceExtension: source.pathExtension.lowercased())
+        }
 
         let proposedTopic = academic?.folderName ?? category.folder
         let createsFolder = existing == nil && allowCreatingFolder && proposedTopic != "待整理"
@@ -85,6 +103,8 @@ struct SuggestionEngine {
             } else {
                 reason = "没有找到足够匹配的现有目录，建议新建“\(category.folder)”（\(content.kind)）"
             }
+        } else if destination.standardizedFileURL.path != source.deletingLastPathComponent().standardizedFileURL.path {
+            reason = "主题匹配证据有限，建议暂存到已有的“\(destination.lastPathComponent)”目录（\(content.kind)）"
         } else {
             reason = "现有目录中没有足够可靠的匹配，建议暂时保留原位；可直接修改目标路径来教会我（\(content.kind)）"
         }
@@ -147,11 +167,7 @@ struct SuggestionEngine {
         let academicAliases = AcademicSubjectClassifier.aliases(for: name)
         if !academicAliases.isEmpty {
             return destination.pathComponents.suffix(2).contains { component in
-                let normalized = component.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
-                return academicAliases.contains { alias in
-                    let alias = alias.lowercased()
-                    return alias.contains(where: { !$0.isASCII }) ? normalized.contains(alias) : normalized == alias
-                }
+                AcademicSubjectClassifier.folderLabel(component, matchesSubject: name)
             }
         }
         guard let category = categories.first(where: { $0.folder == name }) else { return false }
@@ -384,17 +400,12 @@ struct SuggestionEngine {
         return nil
     }
 
+    private static let generalStudyFolders: Set<String> = ["学习", "学习资料", "课程", "study", "school", "education", "course", "courses"]
+
     private func bestAcademicFolder(match: AcademicSubjectMatch?, folders: [URL]) -> URL? {
         guard let match else { return nil }
-        let aliases = AcademicSubjectClassifier.aliases(for: match.folderName)
         return folders
-            .filter { folder in
-                let name = folder.lastPathComponent.lowercased()
-                return aliases.contains { alias in
-                    let alias = alias.lowercased()
-                    return alias.contains(where: { !$0.isASCII }) ? name.contains(alias) : name == alias
-                }
-            }
+            .filter { AcademicSubjectClassifier.folderLabel($0.lastPathComponent, matchesSubject: match.folderName) }
             .sorted { $0.pathComponents.count < $1.pathComponents.count }
             .first
     }
