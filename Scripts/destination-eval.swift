@@ -12,8 +12,9 @@ struct DestinationEvaluation {
         let root = temp.appendingPathComponent("ArchiveRoot", isDirectory: true)
         let inbox = temp.appendingPathComponent("LooseFiles", isDirectory: true)
         defer { try? store.removeItem(at: temp) }
+        // Use the same candidate directories even when testing older classifiers.
         let folders = ["合同与法律", "医疗", "收据", "旅行", "学习", "个人", "工作", "财务"]
-            + AcademicSubjectClassifier.subjects.map(\.folder)
+            + ["物理", "数学", "统计", "经济学", "计算机", "化学", "生物", "历史", "语言", "地理"]
         for folder in folders {
             try store.createDirectory(at: root.appendingPathComponent(folder), withIntermediateDirectories: true)
         }

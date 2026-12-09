@@ -13,7 +13,7 @@ SavePilot 是一个本地优先的智能保存与文件归类工具：它监测�
 
 | 版本 | GitHub Release（全部平台） | Mac 原生应用（Apple 芯片） | Windows x64 安装程序 |
 |---|---|---|---|
-| **100x better · 地理归档更新** | [v1.2.0-preview.12](https://github.com/sambringsluck/SavePilot/releases/tag/v1.2.0-preview.12) | [下载 ZIP](https://github.com/sambringsluck/SavePilot/releases/download/v1.2.0-preview.12/SavePilot-macOS.zip) | [下载 EXE](https://github.com/sambringsluck/SavePilot/releases/download/v1.2.0-preview.12/SavePilot_1.2.12_x64-setup.exe) |
+| **100x better · 学科识别优化** | [v1.2.0-preview.12](https://github.com/sambringsluck/SavePilot/releases/tag/v1.2.0-preview.12) | [下载 ZIP](https://github.com/sambringsluck/SavePilot/releases/download/v1.2.0-preview.12/SavePilot-macOS.zip) | [下载 EXE](https://github.com/sambringsluck/SavePilot/releases/download/v1.2.0-preview.12/SavePilot_1.2.12_x64-setup.exe) |
 | **100x better · 首版** | [v1.2.0-preview.11](https://github.com/sambringsluck/SavePilot/releases/tag/v1.2.0-preview.11) | [下载 ZIP](https://github.com/sambringsluck/SavePilot/releases/download/v1.2.0-preview.11/SavePilot-macOS.zip) | [下载 EXE](https://github.com/sambringsluck/SavePilot/releases/download/v1.2.0-preview.11/SavePilot_1.2.11_x64-setup.exe) |
 | **优化前 · 回滚版** | [v1.2.0-preview.10](https://github.com/sambringsluck/SavePilot/releases/tag/v1.2.0-preview.10) | [下载 ZIP](https://github.com/sambringsluck/SavePilot/releases/download/v1.2.0-preview.10/SavePilot-macOS.zip) | [下载 EXE](https://github.com/sambringsluck/SavePilot/releases/download/v1.2.0-preview.10/SavePilot_1.2.10_x64-setup.exe) |
 
@@ -31,6 +31,29 @@ Mac 用户如果看到“Apple 无法验证”弹窗，可按[首次打开被拦
 
 ## 优化前后实测
 
+### preview.12 · 学科识别优化
+
+课程资料的归档同时考虑文档用途、学科内容和已有课程目录。比如练习与答案都可能属于地理，而含有水文词汇的泵站验收记录应按工程用途处理。审核界面也区分保留原位、同目录改名和移动。
+
+下面直接比较优化前的发布标签 `preview.10` 和当前的 `preview.12`。准确率按首选目录判定，应该归档却留在原位也算错。耗时来自同一台 Apple M5 的配对测试，取各版本中位数。
+
+| 测量对象 | preview.10 | preview.12 |
+|---|---:|---:|
+| 原生离线归档，35 个固定困难案例 | 16/35 | **35/35** |
+| 其中应归入九门具体学科的案例 | 4/18 | **18/18** |
+| 跨平台归档，32 个固定诊断案例 | 19/32 | **30/32** |
+| 两章练习与答案，4 份真实地理 PDF，原生与跨平台分别测试 | 各 0/4 | **各 4/4** |
+| 原生暖机后，稳定单文件进入队列至请求显示审核窗口 | **361.0 ms** | 380.5 ms |
+| 原生冷启动，4 份混合文件全部可审核 | 1.377 s | **1.106 s** |
+| 跨平台扫描 10 份文件、60 个已索引目录 | 696.6 ms | **21.9 ms** |
+| 原生关系图加入第 24 份文件，仅计算图更新 | 256.7 ms | **0.97 ms** |
+| 原生关系图加入第 200 份文件，比较文件对 | 19,900 次 | **199 次** |
+
+原生 35 例和跨平台 32 例在 `preview.11` 已达到 35/35 和 30/32。`preview.12` 新解决的一个实例是这 4 份地理 PDF，两端此前都误分 1 份、保留原位 3 份。暖机单文件这次未观察到稳定加速。真实 PDF 来自同两章，准确率的适用范围限于这些样本。[逐项结果、未命中案例与复现方法](Docs/100x-better.md#preview10-与-preview12-直接对比)
+
+<details>
+<summary>历史测量 · preview.10 与 preview.11</summary>
+
 在同一台 Apple M5（16 GB，macOS 26.5.1）上，对比原版 `preview.10` 和优化版 `preview.11`。耗时取配对测试的中位数。
 
 | 测量对象 | 原版 → 优化版 | 实际改善 |
@@ -45,11 +68,7 @@ Mac 用户如果看到“Apple 无法验证”弹窗，可按[首次打开被拦
 
 前两项各运行了 7 对应用队列回放。批量扫描的计时从引擎解析命令到输出结果。第 200 份文件的比较次数来自一次配对测试。归档判定把错选目录和应归档却保留原位都算错。两版在最模糊的 6 份扫描样本上均为 0/6，真实用户文件的总体准确率仍待验证。[测试条件、失败案例与复现命令](Docs/100x-better.md)
 
-### preview.12 的地理归档修正
-
-用同一组 4 份中文地理课程 PDF（两份练习及各自的答案）对比 `preview.11` 和 `preview.12`。在空归档目录下，macOS 原生审核队列和带 PDF 文本提取的跨平台引擎都从 **0/4 提升到 4/4**。旧版各有一份误判为生物，三份建议保留原位。样本来自同两章，结果仅代表这次问题复测。
-
-识别会结合课程用途和地貌、水循环等学科线索。合成反例覆盖生物材料、包含课程词的工程记录，以及证据不足的答案页。审核界面将保留原位和同目录改名分别标示，只有实际推荐移动时才显示目录匹配信号。
+</details>
 
 ## 快速体验 macOS
 

@@ -22,7 +22,33 @@ jobs:
       GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Prepare release notes
+        id: notes
+        env:
+          BEFORE: ${{ github.event.before }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag=$(python3 -c 'import plistlib; print(plistlib.load(open("Resources/Info.plist", "rb"))["SavePilotReleaseTag"])')
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-preview\.[0-9]+$ ]]
+          notes="Docs/releases/$tag.md"
+          if [[ "$GITHUB_EVENT_NAME" == push && ! "$BEFORE" =~ ^0+$ ]] && git diff --quiet "$BEFORE" "$GITHUB_SHA" -- "$notes"; then
+            exit 0
+          fi
+          title=$(sed -n '1s/^# //p' "$notes")
+          [[ -n "$title" ]]
+          tail -n +2 "$notes" > release-notes.md
+          if git show-ref --verify --quiet "refs/tags/$tag"; then
+            gh release edit "$tag" --title "$title" --notes-file release-notes.md
+          else
+            echo "create=true" >> "$GITHUB_OUTPUT"
+            echo "RELEASE_TAG=$tag" >> "$GITHUB_ENV"
+            echo "RELEASE_TITLE=$title" >> "$GITHUB_ENV"
+          fi
       - name: Collect successful builds for this main commit
+        if: steps.notes.outputs.create == 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -42,20 +68,13 @@ jobs:
             fi
           done
       - name: Verify all installers and publish them together
+        if: steps.notes.outputs.create == 'true'
         shell: bash
         run: |
           set -euo pipefail
-          tag=$(python3 -c 'import plistlib; print(plistlib.load(open("Resources/Info.plist", "rb"))["SavePilotReleaseTag"])')
-          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-preview\.[0-9]+$ ]]
+          tag="$RELEASE_TAG"
           existing=$(git ls-remote origin "refs/tags/$tag")
-          if [[ -n "$existing" ]]; then
-            echo "::error::The tag $tag already exists. Existing releases are preserved."
-            exit 1
-          fi
-          notes="Docs/releases/$tag.md"
-          title=$(sed -n '1s/^# //p' "$notes")
-          [[ -n "$title" ]]
-          tail -n +2 "$notes" > release-notes.md
+          [[ -z "$existing" ]] || { echo "::error::Release tag appeared during the build"; exit 1; }
           mkdir packages
           for suffix in zip zip.sha256 dmg exe msi AppImage deb rpm; do
             mapfile -d '' found < <(find artifacts -type f -name "*.$suffix" -print0)
@@ -65,4 +84,4 @@ jobs:
           (cd packages && sha256sum --check SavePilot-macOS.zip.sha256)
           (cd packages && sha256sum -- *.zip *.dmg *.exe *.msi *.AppImage *.deb *.rpm > SHA256SUMS.txt)
           gh release create "$tag" packages/* --target "$GITHUB_SHA" --prerelease \
-            --title "$title" --notes-file release-notes.md
+            --title "$RELEASE_TITLE" --notes-file release-notes.md
