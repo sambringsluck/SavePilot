@@ -13,7 +13,7 @@ SavePilot 是一个本地优先的智能保存与文件归类工具：它监测�
 
 | 版本 | GitHub Release（全部平台） | Mac 原生应用（Apple 芯片） | Windows x64 安装程序 |
 |---|---|---|---|
-| **最新版 · 100x better** | [v1.2.0-preview.15](https://github.com/sambringsluck/SavePilot/releases/tag/v1.2.0-preview.15) | [下载 ZIP](https://github.com/sambringsluck/SavePilot/releases/download/v1.2.0-preview.15/SavePilot-macOS.zip) | [下载 EXE](https://github.com/sambringsluck/SavePilot/releases/download/v1.2.0-preview.15/SavePilot_1.2.15_x64-setup.exe) |
+| **最新版 · 100x better** | [v1.2.0-preview.16](https://github.com/sambringsluck/SavePilot/releases/tag/v1.2.0-preview.16) | [下载 ZIP](https://github.com/sambringsluck/SavePilot/releases/download/v1.2.0-preview.16/SavePilot-macOS.zip) | [下载 EXE](https://github.com/sambringsluck/SavePilot/releases/download/v1.2.0-preview.16/SavePilot_1.2.16_x64-setup.exe) |
 | **优化前 · 回滚版** | [v1.2.0-preview.10](https://github.com/sambringsluck/SavePilot/releases/tag/v1.2.0-preview.10) | [下载 ZIP](https://github.com/sambringsluck/SavePilot/releases/download/v1.2.0-preview.10/SavePilot-macOS.zip) | [下载 EXE](https://github.com/sambringsluck/SavePilot/releases/download/v1.2.0-preview.10/SavePilot_1.2.10_x64-setup.exe) |
 
 其他已发布版本的说明及安装包见[全部 GitHub Releases](https://github.com/sambringsluck/SavePilot/releases)。Linux x86-64 可在对应版本的 **Assets** 中选择 AppImage、DEB 或 RPM。那里也提供 Windows MSI 和跨平台 macOS 桌面版 DMG。`Source code` 是 GitHub 自动生成的源码压缩包。优化前的 `main` 保存在 `before-100x-better` 分支，对应提交 `beb8234`。
@@ -32,17 +32,23 @@ Mac 用户如果看到“Apple 无法验证”弹窗，可按[首次打开被拦
 
 用同一批文件和相同的候选目录，比较优化前回滚版与最新桌面版。归档准确率按首选目录判定，应当归档却留在原处也算错。
 
-| 实测项目 | 优化前 · preview.10 | 100x better · preview.15 |
+| 实测项目 | 优化前 · preview.10 | 100x better · preview.16 |
 |---|---:|---:|
 | 原生离线归档，35 个固定案例 | 16/35 | **35/35** |
 | 其中九门学科的 18 个案例 | 4/18 | **18/18** |
 | 跨平台归档，32 个固定案例 | 19/32 | **30/32** |
-| 原生单份文件稳定后到可审核，暖机中位数 | 517 ms | **403 ms** |
-| 原生冷启动，4 份混合文件全部可审核 | 1.93 s | **1.38 s** |
-| 跨平台扫描 10 份文件、60 个已索引目录 | 836 ms | **23.7 ms** |
-| 跨平台分析 400 MB 合成日志，进程峰值内存中位数 | 423 MiB | **42.5 MiB** |
+| 原生单份文件稳定后到可审核，暖机中位数 | 325 ms | **271 ms** |
+| 原生冷启动，4 份混合文件全部可审核 | 1.15 s | **0.95 s** |
+| 跨平台扫描 10 份文件、60 个已索引目录 | 709 ms | **24.7 ms** |
+| 跨平台分析 400 MB 合成日志，进程峰值内存中位数 | 428.4 MiB | **48.8 MiB** |
 
-跨平台版有一份代码材料和一份旅行材料仍被保留在原处。准确率以这批样本为限。计时来自同一台 Apple 芯片 Mac，原生审核跑了 7 对，跨平台扫描跑了 11 对。批量扫描约快 35 倍。当前原生版的窗口回放还验证了启动扫描、主动重扫和新增文件，三份文件均进入待审核队列，自动激活窗口的次数为零，从 Finder 主动打开时能看到全部三项。[逐例结果与每轮计时](Docs/benchmarks/preview10-vs-preview15.json) · [测试方法](Docs/100x-better.md)
+跨平台版有一份代码材料和一份旅行材料仍被保留在原处。准确率以这批样本为限。计时来自同一台 Apple 芯片 Mac，原生审核跑了 7 对，跨平台扫描跑了 11 对。批量扫描约快 28.7 倍。跨平台普通单文件分析从 7.01 ms 增至 7.77 ms。当前原生版的窗口回放还验证了启动扫描、主动重扫和新增文件，三份文件均进入待审核队列，自动激活窗口的次数为零，从 Finder 主动打开时能看到全部三项。[逐例结果与每轮计时](Docs/benchmarks/preview10-vs-preview16.json) · [测试方法](Docs/100x-better.md)
+
+### 竞赛答辩与课程讲义
+
+一份答辩稿可以用概率分布做分析，也可能与统计讲义使用相同术语。新版会结合答辩、投稿等用途和文件名中的项目标识，优先推荐能唯一匹配的已有项目目录。证据不足时建议保留原位。在 Mac 原生版中，手动选过的自定义目录也可以作为同项目后续材料的归档依据。界面上的 PDF 代表页抽样记录只用于说明读取过程。
+
+在 Mac 离线专项回放中，同一批合成 PDF 分别在有无项目文件夹、纠正 0 次、1 次或 3 次的条件下归档，首选结果从 27/40 提升到 40/40。40 次决策包含对同一文件的重复观察。统计讲义、统计研究报告、生物学习材料和只叫 `Final.pdf` 的文件也作为对照。[逐项结果与测试范围](Docs/benchmarks/preview15-vs-preview16-research.json)
 
 ## 快速体验 macOS
 
@@ -93,14 +99,20 @@ sh installers/install-linux.sh
 2. 文件写完后，递归文件系统监测会等待大小和修改时间稳定，再读取真实内容进行复核。
 3. 启动后会主动发现 Desktop 与 Downloads 顶层已有的积压文件，先分析最近的一小批；“扫描全部现有文件”可一次加入更多文件。
 4. 它优先检索配置的归档根目录，以及桌面/下载中已有文件夹的名称、文件名与格式画像；通用根目录本身不会伪装成“高匹配目录”。学习文件会进一步识别物理、数学、经济学等可复用学科；证据不足时才回退到“学习”。没有可靠匹配时，只有文件名或正文提供充分证据，或者相似主题已在 3 个不同文件中重复出现，才会建议新建稳定的主题目录；不会使用单个文件标题创建一文件一目录，且仍需用户确认。
-5. 对 `hw3.pdf`、`Untitled.docx`、`scan001.pdf` 等低信息量名称，落盘后会结合正文给出可编辑的命名建议，并强制保留扩展名。例如 `hw3.pdf` 的正文是 AP Physics C 力学作业时，可建议 `AP物理C_力学_作业3.pdf`。用户接受或修改后的命名风格会作为本地个人训练数据。
+5. 对 `hw3.pdf`、`Untitled.docx` 和 `scan001.pdf` 这类难以辨认的原名，SavePilot 会根据正文生成可编辑的新名字，并保留扩展名。建议默认跟随正文语言。例如，英文研讨会资料可建议 `Seminar.pdf`，中文研讨会资料可建议 `研讨会.pdf`。确认前可以修改名称。
 6. 左侧建议队列可任意点选，不必按顺序处理。推荐路径和文件名均可直接修改；不存在的目标目录只会在确认后创建。你也可以使用目录选择器、保留原位或确认建议；移动和重命名支持撤销且绝不覆盖同名文件。
 
 ### 审核窗口
 
 从左侧队列选一份文件，可以看到它现在放在哪里、确认后的目录和文件名。macOS 原生版可点击「编辑方案」修改目录或名称，底部按钮会随之显示「确认保留原位」「确认改名」或相应的移动操作。需要核对分类理由时，展开「推荐依据」。
 
-![macOS 原生审核窗口示例。左侧是五份待审核文件，右侧显示物理作业将移至力学目录。](Docs/images/review-preview15.webp)
+![macOS 原生审核窗口。选中左侧文件后，可以从右侧底部分享原件或确认归类。](Docs/images/review-preview16.webp)
+
+### 在 Mac 和 iPhone 间隔空投送
+
+- **Mac 发往 iPhone。** 在 macOS 原生版的审核页选中文件或文件夹，点底部「分享…」，从系统菜单选择「隔空投送」，再选接收设备。分享的是来源位置的原件。关闭菜单后，可以继续编辑或确认归类。
+- **iPhone 发往 Mac。** 在 iPhone 的「文件」里选中资料，点「分享」→「隔空投送」，选择 Mac。收到的文件若落入 SavePilot 已监听的目录，写入稳定后会进入正常审核流程。
+- 两台设备需在附近，开启 Wi‑Fi 和蓝牙，并允许接收。可用服务与接收提示由系统提供。[Apple 隔空投送说明](https://support.apple.com/zh-cn/119857)
 
 ### 后台扫描与已处理文件
 

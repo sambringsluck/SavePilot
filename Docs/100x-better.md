@@ -158,3 +158,18 @@ python3 Scripts/benchmark-relationship-graph.py
 python3 Scripts/benchmark-relationship-graph.py --count 200 --repeats 1 --append-only
 zsh Scripts/run-model-rerank-cases.sh
 ```
+
+
+## 研究资料和课程目录的混淆
+
+在旧版中，一份正文包含 distribution 和 probability 的研究答辩稿可能被归入统计课程。第三条学科证据“抽样”来自 PDF 读取器记录的代表页选取方式。隔离读取记录解决了这一条假证据。只有进一步区分项目用途、已有目录的项目名和用户曾确认的同项目样本，才避免投到另一个竞赛目录，或把后续真正的统计讲义拉进研究项目。
+
+下面的命令在 macOS 上生成匿名 PDF，运行两个版本的离线原生引擎。需要 Swift、Python、PyMuPDF，以及旧版 Git 标签。回放依次覆盖首次使用、一次或三次纠正、没有目录索引的自定义项目名，以及升级后重新载入旧版学习记录。不同场景复用了相同文件，各组分母应分别解读。
+
+```sh
+python3 Scripts/benchmark-research-routing.py --output /tmp/savepilot-research-routing.json
+```
+
+[研究资料专项逐例结果](benchmarks/preview15-vs-preview16-research.json) · [完整版本对照](benchmarks/preview10-vs-preview16.json)
+
+跨平台桌面引擎另外回放了 19 种文件与目录组合。两版各答对 12 项和 19 项。测试包括两份课程笔记都反复讨论概率分布的目录、没有对应项目的答辩稿和竞赛训练题。这组案例在诊断过程中使用过。[跨平台逐项结果](benchmarks/preview15-vs-preview16-portable-research.json)

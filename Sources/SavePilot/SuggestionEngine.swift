@@ -49,6 +49,16 @@ struct SuggestionEngine {
         // win with misleading confidence.
         let retrievalEvidence = source.deletingPathExtension().lastPathComponent.lowercased()
         let contentIntent = strongContentIntent(for: source, content: content)
+        let existingFolders = discoverFolders(in: roots, excludingFolders: excludingFolders)
+        if contentIntent == nil, let submission = ResearchSubmission(source: source, text: content.text) {
+            let folder = submission.matchingFolder(in: existingFolders)
+            let reason = folder.map { "识别为项目研究交付件，文件名中的项目标识与已有目录“\($0.lastPathComponent)”相符。" }
+                ?? "识别为项目研究交付件，尚无唯一匹配的项目目录。建议暂时保留原位，可手动指定归档位置。"
+            return FileSuggestion(id: UUID(), source: source,
+                                  destinationFolder: folder ?? source.deletingLastPathComponent(), proposedFolderName: "",
+                                  reason: reason, summary: content.summary, confidence: folder == nil ? 0.5 : 0.85,
+                                  createsFolder: false, detectedAt: Date())
+        }
         let category = contentIntent.flatMap { intent in
             categories.first(where: { $0.folder == intent.folderName })
         } ?? bestCategory(for: source, evidence: evidence)
@@ -56,7 +66,6 @@ struct SuggestionEngine {
         let academic = contentIntent == nil && (strongTitleCategory == nil || strongTitleCategory == "学习")
             ? AcademicSubjectClassifier.classify(source: source, content: content, profile: profile)
             : nil
-        let existingFolders = discoverFolders(in: roots, excludingFolders: excludingFolders)
         // An identifiable document purpose (such as a receipt for course books)
         // constrains both the category and eligible fallback destinations.
         let eligibleFolders = existingFolders.filter { folder in
@@ -521,7 +530,7 @@ struct SuggestionEngine {
                 options: [.skipsHiddenFiles, .skipsPackageDescendants]
             ) else { continue }
             for case let url as URL in enumerator {
-                guard url.pathComponents.count - root.pathComponents.count <= 2 else {
+                guard enumerator.level <= 2 else {
                     enumerator.skipDescendants()
                     continue
                 }

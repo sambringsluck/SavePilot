@@ -1,0 +1,1831 @@
+{
+  "revisions": {
+    "baseline": {
+      "revision": "v1.2.0-preview.15",
+      "source_sha256": "74e658d5af50f632ac591812213f2700e76c52b3cf1dc2826cef0e438dd1f79d"
+    },
+    "candidate": {
+      "revision": "working tree",
+      "source_sha256": "cfe4b09873324ea695e6638453fc5199c1242bd5d1df6767cf393d541e88c779"
+    }
+  },
+  "fixture_pdfs": [
+    {
+      "key": "research-a",
+      "name": "Aster Award Final Beamer.pdf",
+      "sha256": "0bba42b577b5419c0bf2dc1dc12bb2d04b7094681166e9983136bbbf13f17686"
+    },
+    {
+      "key": "research-b",
+      "name": "Aster Award Presentation.pdf",
+      "sha256": "c426ef53c39701783ecd9a305efb835752b314441b4b589180d089c0e0005dae"
+    },
+    {
+      "key": "research-c",
+      "name": "Aster Award Oral Defense.pdf",
+      "sha256": "363e110969276af05f460ec544522053530a77dc55120bb6afd475fc5df94347"
+    },
+    {
+      "key": "research-d",
+      "name": "Aster Award Final Slides.pdf",
+      "sha256": "8bca29e6029de65abcd65d39a1603cea6b855b468ddbfa889986a316149ad472"
+    },
+    {
+      "key": "research-e",
+      "name": "Aster Award Panel Brief.pdf",
+      "sha256": "785866c5f88d98355d146e6282ac3e3f8f138a7aad70d15b19c8ddb505f3dd19"
+    },
+    {
+      "key": "research-short",
+      "name": "Aster Final Beamer.pdf",
+      "sha256": "9f0d6cff0d6cf18f3268c19d159905a8ff8e3e5648ba94a92ee496de8ad29895"
+    },
+    {
+      "key": "stats-course",
+      "name": "AP Statistics Unit Review.pdf",
+      "sha256": "a4419ed2e4eec284b879e8975355e32b7eb180e57ce6d440f5cf73eb3f9197a6"
+    },
+    {
+      "key": "stats-report",
+      "name": "Statistical Methods Report.pdf",
+      "sha256": "67c89fa62989d03b2d5ffd555587d084f620819651f14d2b9ff21b8eaa384a62"
+    },
+    {
+      "key": "neutral-final",
+      "name": "Final.pdf",
+      "sha256": "fd4f6dd46d8403bdbaed9e08c787c3af8ed66d0053bdcf5afdff3f41f824182a"
+    },
+    {
+      "key": "ordinary-study",
+      "name": "Biology Study Guide.pdf",
+      "sha256": "9e4cadebd84084ac7da351bb61b1d8dc5cc54f10094ca82f9a64d94732799b1d"
+    },
+    {
+      "key": "nonstats-sampling",
+      "name": "Field notes.pdf",
+      "sha256": "94c7854ac77ca34ba8e60d331ed42d4a6998035a30da3714ef723a3658f037f6"
+    }
+  ],
+  "description": "Repeated synthetic scenarios with overlapping documents; suite totals are separate. Cedar Folio tests memory with no folder index. Upgrade imports real baseline preference bytes in a new process. AP statistics is the only statistics destination in this layout.",
+  "summary": {
+    "filing": {
+      "total": 40,
+      "baseline_correct": 27,
+      "candidate_correct": 40,
+      "fixed": 13,
+      "regressed": 0
+    },
+    "memory": {
+      "total": 12,
+      "baseline_correct": 5,
+      "candidate_correct": 12,
+      "fixed": 7,
+      "regressed": 0
+    },
+    "upgrade": {
+      "total": 12,
+      "candidate_correct": 12
+    }
+  },
+  "cases": [
+    {
+      "suite": "filing",
+      "layout": "project",
+      "corrections": 0,
+      "case": "research-a",
+      "accepted": [
+        "Aster Award"
+      ],
+      "baseline": {
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "target": "Aster Award",
+        "reason": "本地多证据 RAG：文件名/专属目录名 + 正文主题 一致指向该目录；关键证据“aster、award、team”（领先第二候选 24 分）",
+        "correct": true
+      },
+      "candidate": {
+        "reason": "识别为项目研究交付件，文件名中的项目标识与已有目录“Aster Award”相符。",
+        "target": "Aster Award",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "correct": true
+      }
+    },
+    {
+      "suite": "filing",
+      "layout": "project",
+      "corrections": 0,
+      "case": "research-short",
+      "accepted": [
+        "Aster Award"
+      ],
+      "baseline": {
+        "target": "Aster Award",
+        "reason": "本地多证据 RAG：文件名/专属目录名 + 正文主题 一致指向该目录；关键证据“aster、team”（领先第二候选 12 分）",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "correct": true
+      },
+      "candidate": {
+        "reason": "识别为项目研究交付件，文件名中的项目标识与已有目录“Aster Award”相符。",
+        "target": "Aster Award",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "correct": true
+      }
+    },
+    {
+      "suite": "filing",
+      "layout": "project",
+      "corrections": 0,
+      "case": "research-d",
+      "accepted": [
+        "Aster Award"
+      ],
+      "baseline": {
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "target": "Aster Award",
+        "reason": "本地多证据 RAG：文件名/专属目录名 + 正文主题 一致指向该目录；关键证据“aster、award、team”（领先第二候选 24 分）",
+        "correct": true
+      },
+      "candidate": {
+        "reason": "识别为项目研究交付件，文件名中的项目标识与已有目录“Aster Award”相符。",
+        "target": "Aster Award",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "correct": true
+      }
+    },
+    {
+      "suite": "filing",
+      "layout": "project",
+      "corrections": 0,
+      "case": "stats-course",
+      "accepted": [
+        "AP统计"
+      ],
+      "baseline": {
+        "target": "AP统计",
+        "reason": "本地多证据 RAG：文件名/目录正文 + 正文主题 一致指向该目录；关键证据“ap、statistics、probability、variance、sampling、confidence、hypothesis、regression”（领先第二候选 16 分）",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "correct": true
+      },
+      "candidate": {
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "reason": "本地多证据 RAG：文件名/目录正文 + 正文主题 一致指向该目录；关键证据“ap、statistics、probability、variance、sampling、random、confidence、regression”（领先第二候选 16 分）",
+        "target": "AP统计",
+        "correct": true
+      }
+    },
+    {
+      "suite": "filing",
+      "layout": "project",
+      "corrections": 0,
+      "case": "stats-report",
+      "accepted": [
+        "AP统计"
+      ],
+      "baseline": {
+        "target": "AP统计",
+        "reason": "本地多证据 RAG：同文件实体超边 + 正文主题 一致指向该目录；关键证据“variance、confidence、hypothesis、inference、sampling、regression”（领先第二候选 44 分）",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "correct": true
+      },
+      "candidate": {
+        "reason": "本地多证据 RAG：同文件实体超边 + 正文主题 一致指向该目录；关键证据“variance、hypothesis、sampling、inference、regression、confidence”（领先第二候选 48 分）",
+        "target": "AP统计",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "correct": true
+      }
+    },
+    {
+      "suite": "filing",
+      "layout": "project",
+      "corrections": 0,
+      "case": "neutral-final",
+      "accepted": [
+        "KEEP"
+      ],
+      "baseline": {
+        "reason": "现有目录中没有足够可靠的匹配，建议暂时保留原位；可直接修改目标路径来教会我（PDF / OCR）",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "target": "KEEP",
+        "correct": true
+      },
+      "candidate": {
+        "target": "KEEP",
+        "reason": "现有目录中没有足够可靠的匹配，建议暂时保留原位；可直接修改目标路径来教会我（PDF / OCR）",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "correct": true
+      }
+    },
+    {
+      "suite": "filing",
+      "layout": "project",
+      "corrections": 0,
+      "case": "ordinary-study",
+      "accepted": [
+        "AP Biology"
+      ],
+      "baseline": {
+        "target": "AP Biology",
+        "reason": "本地多证据 RAG：文件名/专属目录名 + 正文主题 一致指向该目录；关键证据“biology、genetics、dna、protein、study、guide、cell、course”（领先第二候选 12 分）",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "correct": true
+      },
+      "candidate": {
+        "reason": "本地多证据 RAG：文件名/专属目录名 + 正文主题 一致指向该目录；关键证据“biology、genetics、dna、protein、study、guide、cell、course”（领先第二候选 12 分）",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "target": "AP Biology",
+        "correct": true
+      }
+    },
+    {
+      "suite": "filing",
+      "layout": "project",
+      "corrections": 0,
+      "case": "nonstats-sampling",
+      "accepted": [
+        "KEEP"
+      ],
+      "baseline": {
+        "reason": "现有目录中没有足够可靠的匹配，建议暂时保留原位；可直接修改目标路径来教会我（PDF / OCR）",
+        "target": "KEEP",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "correct": true
+      },
+      "candidate": {
+        "target": "KEEP",
+        "reason": "现有目录中没有足够可靠的匹配，建议暂时保留原位；可直接修改目标路径来教会我（PDF / OCR）",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "correct": true
+      }
+    },
+    {
+      "suite": "filing",
+      "layout": "project",
+      "corrections": 1,
+      "case": "research-d",
+      "accepted": [
+        "Aster Award"
+      ],
+      "baseline": {
+        "reason": "本地多证据 RAG：文件名/专属目录名 + 正文主题 一致指向该目录；关键证据“aster、award、team”（领先第二候选 24 分）",
+        "target": "Aster Award",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "correct": true
+      },
+      "candidate": {
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "target": "Aster Award",
+        "reason": "个人记忆：检索到 1 次相似归档记忆，且领先其他记忆 85 分，并结合当前内容得出",
+        "correct": true
+      }
+    },
+    {
+      "suite": "filing",
+      "layout": "project",
+      "corrections": 1,
+      "case": "research-e",
+      "accepted": [
+        "Aster Award"
+      ],
+      "baseline": {
+        "target": "Aster Award",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "reason": "本地多证据 RAG：文件名/专属目录名 + 正文主题 一致指向该目录；关键证据“aster、award、panel、team”（领先第二候选 24 分）",
+        "correct": true
+      },
+      "candidate": {
+        "target": "Aster Award",
+        "reason": "个人记忆：检索到 1 次相似归档记忆，且领先其他记忆 87 分，并结合当前内容得出",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "correct": true
+      }
+    },
+    {
+      "suite": "filing",
+      "layout": "project",
+      "corrections": 1,
+      "case": "stats-course",
+      "accepted": [
+        "AP统计"
+      ],
+      "baseline": {
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "target": "AP统计",
+        "reason": "本地多证据 RAG：文件名/目录正文 + 正文主题 一致指向该目录；关键证据“ap、statistics、variance、probability、sampling、random、hypothesis、confidence”（领先第二候选 16 分）",
+        "correct": true
+      },
+      "candidate": {
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "target": "AP统计",
+        "reason": "本地多证据 RAG：文件名/目录正文 + 正文主题 一致指向该目录；关键证据“ap、statistics、variance、probability、sampling、hypothesis、regression、random”（领先第二候选 16 分）",
+        "correct": true
+      }
+    },
+    {
+      "suite": "filing",
+      "layout": "project",
+      "corrections": 1,
+      "case": "stats-report",
+      "accepted": [
+        "AP统计"
+      ],
+      "baseline": {
+        "target": "AP统计",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "reason": "本地多证据 RAG：同文件实体超边 + 正文主题 一致指向该目录；关键证据“variance、confidence、inference、regression、hypothesis、sampling”（领先第二候选 44 分）",
+        "correct": true
+      },
+      "candidate": {
+        "target": "AP统计",
+        "reason": "本地多证据 RAG：同文件实体超边 + 正文主题 一致指向该目录；关键证据“variance、sampling、regression、confidence、hypothesis、inference”（领先第二候选 48 分）",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "correct": true
+      }
+    },
+    {
+      "suite": "filing",
+      "layout": "project",
+      "corrections": 1,
+      "case": "neutral-final",
+      "accepted": [
+        "KEEP"
+      ],
+      "baseline": {
+        "target": "Aster Award",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "reason": "个人记忆：检索到 1 次相似归档记忆，且领先其他记忆 36 分，并结合当前内容得出",
+        "correct": false
+      },
+      "candidate": {
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "reason": "现有目录中没有足够可靠的匹配，建议暂时保留原位；可直接修改目标路径来教会我（PDF / OCR）",
+        "target": "KEEP",
+        "correct": true
+      }
+    },
+    {
+      "suite": "filing",
+      "layout": "project",
+      "corrections": 1,
+      "case": "ordinary-study",
+      "accepted": [
+        "AP Biology"
+      ],
+      "baseline": {
+        "target": "AP Biology",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "reason": "本地多证据 RAG：文件名/专属目录名 + 正文主题 一致指向该目录；关键证据“biology、genetics、dna、protein、guide、study、cell、course”（领先第二候选 12 分）",
+        "correct": true
+      },
+      "candidate": {
+        "target": "AP Biology",
+        "reason": "本地多证据 RAG：文件名/专属目录名 + 正文主题 一致指向该目录；关键证据“biology、genetics、dna、protein、study、guide、cell、course”（领先第二候选 12 分）",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "correct": true
+      }
+    },
+    {
+      "suite": "filing",
+      "layout": "project",
+      "corrections": 3,
+      "case": "research-d",
+      "accepted": [
+        "Aster Award"
+      ],
+      "baseline": {
+        "reason": "个人记忆：检索到 3 次相似归档记忆，且领先其他记忆 86 分，并结合当前内容得出",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "target": "Aster Award",
+        "correct": true
+      },
+      "candidate": {
+        "reason": "个人记忆：检索到 3 次相似归档记忆，且领先其他记忆 88 分，并结合当前内容得出",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "target": "Aster Award",
+        "correct": true
+      }
+    },
+    {
+      "suite": "filing",
+      "layout": "project",
+      "corrections": 3,
+      "case": "research-e",
+      "accepted": [
+        "Aster Award"
+      ],
+      "baseline": {
+        "target": "Aster Award",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "reason": "个人记忆：检索到 3 次相似归档记忆，且领先其他记忆 92 分，并结合当前内容得出",
+        "correct": true
+      },
+      "candidate": {
+        "target": "Aster Award",
+        "reason": "个人记忆：检索到 3 次相似归档记忆，且领先其他记忆 93 分，并结合当前内容得出",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "correct": true
+      }
+    },
+    {
+      "suite": "filing",
+      "layout": "project",
+      "corrections": 3,
+      "case": "stats-course",
+      "accepted": [
+        "AP统计"
+      ],
+      "baseline": {
+        "reason": "个人记忆：检索到 3 次相似归档记忆，且领先其他记忆 34 分，并结合当前内容得出",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "target": "Aster Award",
+        "correct": false
+      },
+      "candidate": {
+        "reason": "本地多证据 RAG：文件名/目录正文 + 正文主题 一致指向该目录；关键证据“ap、statistics、variance、probability、sampling、confidence、random、hypothesis”（领先第二候选 16 分）",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "target": "AP统计",
+        "correct": true
+      }
+    },
+    {
+      "suite": "filing",
+      "layout": "project",
+      "corrections": 3,
+      "case": "stats-report",
+      "accepted": [
+        "AP统计"
+      ],
+      "baseline": {
+        "reason": "个人记忆：检索到 3 次相似归档记忆，且领先其他记忆 42 分，并结合当前内容得出",
+        "target": "Aster Award",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "correct": false
+      },
+      "candidate": {
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "reason": "本地多证据 RAG：同文件实体超边 + 正文主题 一致指向该目录；关键证据“variance、regression、inference、sampling、confidence、hypothesis”（领先第二候选 48 分）",
+        "target": "AP统计",
+        "correct": true
+      }
+    },
+    {
+      "suite": "filing",
+      "layout": "project",
+      "corrections": 3,
+      "case": "neutral-final",
+      "accepted": [
+        "KEEP"
+      ],
+      "baseline": {
+        "target": "Aster Award",
+        "reason": "个人记忆：检索到 3 次相似归档记忆，且领先其他记忆 42 分，并结合当前内容得出",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "correct": false
+      },
+      "candidate": {
+        "reason": "现有目录中没有足够可靠的匹配，建议暂时保留原位；可直接修改目标路径来教会我（PDF / OCR）",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "target": "KEEP",
+        "correct": true
+      }
+    },
+    {
+      "suite": "filing",
+      "layout": "project",
+      "corrections": 3,
+      "case": "ordinary-study",
+      "accepted": [
+        "AP Biology"
+      ],
+      "baseline": {
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "target": "Aster Award",
+        "reason": "个人记忆：检索到 3 次相似归档记忆，且领先其他记忆 40 分，并结合当前内容得出",
+        "correct": false
+      },
+      "candidate": {
+        "target": "AP Biology",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "reason": "本地多证据 RAG：文件名/专属目录名 + 正文主题 一致指向该目录；关键证据“biology、genetics、dna、protein、guide、study、cell、course”（领先第二候选 12 分）",
+        "correct": true
+      }
+    },
+    {
+      "suite": "filing",
+      "layout": "no-project",
+      "corrections": 0,
+      "case": "research-a",
+      "accepted": [
+        "KEEP",
+        "Aster Award"
+      ],
+      "baseline": {
+        "target": "AP统计",
+        "reason": "识别为“学习 › 统计”，并与现有文件夹“AP统计”匹配（证据：distribution、probability、抽样）",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "correct": false
+      },
+      "candidate": {
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "reason": "识别为项目研究交付件，尚无唯一匹配的项目目录。建议暂时保留原位，可手动指定归档位置。",
+        "target": "KEEP",
+        "correct": true
+      }
+    },
+    {
+      "suite": "filing",
+      "layout": "no-project",
+      "corrections": 0,
+      "case": "research-short",
+      "accepted": [
+        "KEEP",
+        "Aster Award"
+      ],
+      "baseline": {
+        "reason": "识别为“学习 › 统计”，并与现有文件夹“AP统计”匹配（证据：distribution、probability、抽样）",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "target": "AP统计",
+        "correct": false
+      },
+      "candidate": {
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "reason": "识别为项目研究交付件，尚无唯一匹配的项目目录。建议暂时保留原位，可手动指定归档位置。",
+        "target": "KEEP",
+        "correct": true
+      }
+    },
+    {
+      "suite": "filing",
+      "layout": "no-project",
+      "corrections": 0,
+      "case": "research-d",
+      "accepted": [
+        "KEEP",
+        "Aster Award"
+      ],
+      "baseline": {
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "target": "AP统计",
+        "reason": "识别为“学习 › 统计”，并与现有文件夹“AP统计”匹配（证据：distribution、probability、抽样）",
+        "correct": false
+      },
+      "candidate": {
+        "target": "KEEP",
+        "reason": "识别为项目研究交付件，尚无唯一匹配的项目目录。建议暂时保留原位，可手动指定归档位置。",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "correct": true
+      }
+    },
+    {
+      "suite": "filing",
+      "layout": "no-project",
+      "corrections": 0,
+      "case": "stats-course",
+      "accepted": [
+        "AP统计"
+      ],
+      "baseline": {
+        "target": "AP统计",
+        "reason": "本地多证据 RAG：文件名/目录正文 + 正文主题 一致指向该目录；关键证据“ap、statistics、probability、variance、sampling、hypothesis、random、confidence”（领先第二候选 16 分）",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "correct": true
+      },
+      "candidate": {
+        "reason": "本地多证据 RAG：文件名/目录正文 + 正文主题 一致指向该目录；关键证据“ap、statistics、variance、probability、sampling、random、confidence、regression”（领先第二候选 16 分）",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "target": "AP统计",
+        "correct": true
+      }
+    },
+    {
+      "suite": "filing",
+      "layout": "no-project",
+      "corrections": 0,
+      "case": "stats-report",
+      "accepted": [
+        "AP统计"
+      ],
+      "baseline": {
+        "target": "AP统计",
+        "reason": "本地多证据 RAG：同文件实体超边 + 正文主题 一致指向该目录；关键证据“variance、inference、confidence、hypothesis、regression、sampling”（领先第二候选 44 分）",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "correct": true
+      },
+      "candidate": {
+        "reason": "本地多证据 RAG：同文件实体超边 + 正文主题 一致指向该目录；关键证据“variance、hypothesis、inference、regression、confidence、sampling”（领先第二候选 48 分）",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "target": "AP统计",
+        "correct": true
+      }
+    },
+    {
+      "suite": "filing",
+      "layout": "no-project",
+      "corrections": 0,
+      "case": "neutral-final",
+      "accepted": [
+        "KEEP"
+      ],
+      "baseline": {
+        "target": "KEEP",
+        "reason": "现有目录中没有足够可靠的匹配，建议暂时保留原位；可直接修改目标路径来教会我（PDF / OCR）",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "correct": true
+      },
+      "candidate": {
+        "target": "KEEP",
+        "reason": "现有目录中没有足够可靠的匹配，建议暂时保留原位；可直接修改目标路径来教会我（PDF / OCR）",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "correct": true
+      }
+    },
+    {
+      "suite": "filing",
+      "layout": "no-project",
+      "corrections": 0,
+      "case": "ordinary-study",
+      "accepted": [
+        "AP Biology"
+      ],
+      "baseline": {
+        "reason": "本地多证据 RAG：文件名/专属目录名 + 正文主题 一致指向该目录；关键证据“biology、genetics、protein、dna、guide、study、cell、course”（领先第二候选 12 分）",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "target": "AP Biology",
+        "correct": true
+      },
+      "candidate": {
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "target": "AP Biology",
+        "reason": "本地多证据 RAG：文件名/专属目录名 + 正文主题 一致指向该目录；关键证据“biology、genetics、protein、dna、study、guide、cell、course”（领先第二候选 12 分）",
+        "correct": true
+      }
+    },
+    {
+      "suite": "filing",
+      "layout": "no-project",
+      "corrections": 0,
+      "case": "nonstats-sampling",
+      "accepted": [
+        "KEEP"
+      ],
+      "baseline": {
+        "target": "KEEP",
+        "reason": "现有目录中没有足够可靠的匹配，建议暂时保留原位；可直接修改目标路径来教会我（PDF / OCR）",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "correct": true
+      },
+      "candidate": {
+        "target": "KEEP",
+        "reason": "现有目录中没有足够可靠的匹配，建议暂时保留原位；可直接修改目标路径来教会我（PDF / OCR）",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "correct": true
+      }
+    },
+    {
+      "suite": "filing",
+      "layout": "no-project",
+      "corrections": 1,
+      "case": "research-d",
+      "accepted": [
+        "Aster Award"
+      ],
+      "baseline": {
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "target": "Aster Award",
+        "reason": "本地多证据 RAG：文件名/专属目录名 + 正文主题 一致指向该目录；关键证据“aster、award、credit、cooperation、repeated、play、interactions、bounded”（领先第二候选 24 分）",
+        "correct": true
+      },
+      "candidate": {
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "target": "Aster Award",
+        "reason": "个人记忆：检索到 1 次相似归档记忆，且领先其他记忆 85 分，并结合当前内容得出",
+        "correct": true
+      }
+    },
+    {
+      "suite": "filing",
+      "layout": "no-project",
+      "corrections": 1,
+      "case": "research-e",
+      "accepted": [
+        "Aster Award"
+      ],
+      "baseline": {
+        "reason": "本地多证据 RAG：文件名/专属目录名 + 正文主题 一致指向该目录；关键证据“aster、award、credit、cooperation、repeated、play、interactions、memory”（领先第二候选 24 分）",
+        "target": "Aster Award",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "correct": true
+      },
+      "candidate": {
+        "target": "Aster Award",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "reason": "个人记忆：检索到 1 次相似归档记忆，且领先其他记忆 87 分，并结合当前内容得出",
+        "correct": true
+      }
+    },
+    {
+      "suite": "filing",
+      "layout": "no-project",
+      "corrections": 1,
+      "case": "stats-course",
+      "accepted": [
+        "AP统计"
+      ],
+      "baseline": {
+        "target": "AP统计",
+        "reason": "本地多证据 RAG：文件名/目录正文 + 正文主题 一致指向该目录；关键证据“ap、statistics、probability、variance、sampling、random、regression、hypothesis”（领先第二候选 16 分）",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "correct": true
+      },
+      "candidate": {
+        "target": "AP统计",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "reason": "本地多证据 RAG：文件名/目录正文 + 正文主题 一致指向该目录；关键证据“ap、statistics、variance、probability、sampling、random、hypothesis、confidence”（领先第二候选 16 分）",
+        "correct": true
+      }
+    },
+    {
+      "suite": "filing",
+      "layout": "no-project",
+      "corrections": 1,
+      "case": "stats-report",
+      "accepted": [
+        "AP统计"
+      ],
+      "baseline": {
+        "target": "AP统计",
+        "reason": "本地多证据 RAG：同文件实体超边 + 正文主题 一致指向该目录；关键证据“variance、hypothesis、confidence、sampling、inference、regression”（领先第二候选 44 分）",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "correct": true
+      },
+      "candidate": {
+        "target": "AP统计",
+        "reason": "本地多证据 RAG：同文件实体超边 + 正文主题 一致指向该目录；关键证据“variance、inference、confidence、hypothesis、sampling、regression”（领先第二候选 48 分）",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "correct": true
+      }
+    },
+    {
+      "suite": "filing",
+      "layout": "no-project",
+      "corrections": 1,
+      "case": "neutral-final",
+      "accepted": [
+        "KEEP"
+      ],
+      "baseline": {
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "target": "Aster Award",
+        "reason": "个人记忆：检索到 1 次相似归档记忆，且领先其他记忆 36 分，并结合当前内容得出",
+        "correct": false
+      },
+      "candidate": {
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "target": "KEEP",
+        "reason": "现有目录中没有足够可靠的匹配，建议暂时保留原位；可直接修改目标路径来教会我（PDF / OCR）",
+        "correct": true
+      }
+    },
+    {
+      "suite": "filing",
+      "layout": "no-project",
+      "corrections": 1,
+      "case": "ordinary-study",
+      "accepted": [
+        "AP Biology"
+      ],
+      "baseline": {
+        "target": "AP Biology",
+        "reason": "本地多证据 RAG：文件名/专属目录名 + 正文主题 一致指向该目录；关键证据“biology、genetics、dna、protein、guide、study、cell、course”（领先第二候选 12 分）",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "correct": true
+      },
+      "candidate": {
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "target": "AP Biology",
+        "reason": "本地多证据 RAG：文件名/专属目录名 + 正文主题 一致指向该目录；关键证据“biology、genetics、dna、protein、guide、study、cell、course”（领先第二候选 12 分）",
+        "correct": true
+      }
+    },
+    {
+      "suite": "filing",
+      "layout": "no-project",
+      "corrections": 3,
+      "case": "research-d",
+      "accepted": [
+        "Aster Award"
+      ],
+      "baseline": {
+        "target": "Aster Award",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "reason": "个人记忆：检索到 3 次相似归档记忆，且领先其他记忆 86 分，并结合当前内容得出",
+        "correct": true
+      },
+      "candidate": {
+        "target": "Aster Award",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "reason": "个人记忆：检索到 3 次相似归档记忆，且领先其他记忆 88 分，并结合当前内容得出",
+        "correct": true
+      }
+    },
+    {
+      "suite": "filing",
+      "layout": "no-project",
+      "corrections": 3,
+      "case": "research-e",
+      "accepted": [
+        "Aster Award"
+      ],
+      "baseline": {
+        "reason": "个人记忆：检索到 3 次相似归档记忆，且领先其他记忆 92 分，并结合当前内容得出",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "target": "Aster Award",
+        "correct": true
+      },
+      "candidate": {
+        "reason": "个人记忆：检索到 3 次相似归档记忆，且领先其他记忆 93 分，并结合当前内容得出",
+        "target": "Aster Award",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "correct": true
+      }
+    },
+    {
+      "suite": "filing",
+      "layout": "no-project",
+      "corrections": 3,
+      "case": "stats-course",
+      "accepted": [
+        "AP统计"
+      ],
+      "baseline": {
+        "reason": "个人记忆：检索到 3 次相似归档记忆，且领先其他记忆 34 分，并结合当前内容得出",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "target": "Aster Award",
+        "correct": false
+      },
+      "candidate": {
+        "target": "AP统计",
+        "reason": "本地多证据 RAG：文件名/目录正文 + 正文主题 一致指向该目录；关键证据“ap、statistics、variance、probability、sampling、confidence、random、hypothesis”（领先第二候选 16 分）",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "correct": true
+      }
+    },
+    {
+      "suite": "filing",
+      "layout": "no-project",
+      "corrections": 3,
+      "case": "stats-report",
+      "accepted": [
+        "AP统计"
+      ],
+      "baseline": {
+        "target": "Aster Award",
+        "reason": "个人记忆：检索到 3 次相似归档记忆，且领先其他记忆 42 分，并结合当前内容得出",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "correct": false
+      },
+      "candidate": {
+        "target": "AP统计",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "reason": "本地多证据 RAG：同文件实体超边 + 正文主题 一致指向该目录；关键证据“variance、confidence、hypothesis、sampling、regression、inference”（领先第二候选 48 分）",
+        "correct": true
+      }
+    },
+    {
+      "suite": "filing",
+      "layout": "no-project",
+      "corrections": 3,
+      "case": "neutral-final",
+      "accepted": [
+        "KEEP"
+      ],
+      "baseline": {
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "reason": "个人记忆：检索到 3 次相似归档记忆，且领先其他记忆 42 分，并结合当前内容得出",
+        "target": "Aster Award",
+        "correct": false
+      },
+      "candidate": {
+        "target": "KEEP",
+        "reason": "现有目录中没有足够可靠的匹配，建议暂时保留原位；可直接修改目标路径来教会我（PDF / OCR）",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "correct": true
+      }
+    },
+    {
+      "suite": "filing",
+      "layout": "no-project",
+      "corrections": 3,
+      "case": "ordinary-study",
+      "accepted": [
+        "AP Biology"
+      ],
+      "baseline": {
+        "reason": "个人记忆：检索到 3 次相似归档记忆，且领先其他记忆 40 分，并结合当前内容得出",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "target": "Aster Award",
+        "correct": false
+      },
+      "candidate": {
+        "target": "AP Biology",
+        "reason": "本地多证据 RAG：文件名/专属目录名 + 正文主题 一致指向该目录；关键证据“biology、genetics、protein、dna、study、guide、cell、course”（领先第二候选 12 分）",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "correct": true
+      }
+    },
+    {
+      "suite": "memory",
+      "layout": "no-project",
+      "corrections": 1,
+      "case": "research-d",
+      "accepted": [
+        "Cedar Folio"
+      ],
+      "baseline": {
+        "reason": "识别为“学习 › 统计”，并与现有文件夹“AP统计”匹配（证据：distribution、probability、抽样）",
+        "target": "AP统计",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "correct": false
+      },
+      "candidate": {
+        "target": "Cedar Folio",
+        "reason": "个人记忆：检索到 1 次相似归档记忆，且领先其他记忆 85 分，并结合当前内容得出",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "correct": true
+      }
+    },
+    {
+      "suite": "memory",
+      "layout": "no-project",
+      "corrections": 1,
+      "case": "research-e",
+      "accepted": [
+        "Cedar Folio"
+      ],
+      "baseline": {
+        "target": "AP统计",
+        "reason": "识别为“学习 › 统计”，并与现有文件夹“AP统计”匹配（证据：distribution、probability、抽样）",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "correct": false
+      },
+      "candidate": {
+        "reason": "个人记忆：检索到 1 次相似归档记忆，且领先其他记忆 87 分，并结合当前内容得出",
+        "target": "Cedar Folio",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "correct": true
+      }
+    },
+    {
+      "suite": "memory",
+      "layout": "no-project",
+      "corrections": 1,
+      "case": "stats-course",
+      "accepted": [
+        "AP统计"
+      ],
+      "baseline": {
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "reason": "识别为“学习 › 统计”，并与现有文件夹“AP统计”匹配（证据：distribution、hypothesis、probability、random variable、regression、sampling、statistics、variance）",
+        "target": "AP统计",
+        "correct": true
+      },
+      "candidate": {
+        "target": "AP统计",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "reason": "识别为“学习 › 统计”，并与现有文件夹“AP统计”匹配（证据：distribution、hypothesis、probability、random variable、regression、sampling、statistics、variance）",
+        "correct": true
+      }
+    },
+    {
+      "suite": "memory",
+      "layout": "no-project",
+      "corrections": 1,
+      "case": "stats-report",
+      "accepted": [
+        "AP统计"
+      ],
+      "baseline": {
+        "reason": "识别为“学习 › 统计”，并与现有文件夹“AP统计”匹配（证据：distribution、hypothesis、regression、sampling、statistical、variance、抽样）",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "target": "AP统计",
+        "correct": true
+      },
+      "candidate": {
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "target": "AP统计",
+        "reason": "识别为“学习 › 统计”，并与现有文件夹“AP统计”匹配（证据：distribution、hypothesis、regression、sampling、statistical、variance）",
+        "correct": true
+      }
+    },
+    {
+      "suite": "memory",
+      "layout": "no-project",
+      "corrections": 1,
+      "case": "neutral-final",
+      "accepted": [
+        "KEEP"
+      ],
+      "baseline": {
+        "target": "Cedar Folio",
+        "reason": "个人记忆：检索到 1 次相似归档记忆，且领先其他记忆 36 分，并结合当前内容得出",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "correct": false
+      },
+      "candidate": {
+        "target": "KEEP",
+        "reason": "现有目录中没有足够可靠的匹配，建议暂时保留原位；可直接修改目标路径来教会我（PDF / OCR）",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "correct": true
+      }
+    },
+    {
+      "suite": "memory",
+      "layout": "no-project",
+      "corrections": 1,
+      "case": "ordinary-study",
+      "accepted": [
+        "AP Biology"
+      ],
+      "baseline": {
+        "target": "AP Biology",
+        "reason": "识别为“学习 › 生物”，并与现有文件夹“AP Biology”匹配（证据：biology、cell、dna、enzyme、genetics、protein）",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "correct": true
+      },
+      "candidate": {
+        "target": "AP Biology",
+        "reason": "识别为“学习 › 生物”，并与现有文件夹“AP Biology”匹配（证据：biology、cell、dna、enzyme、genetics、protein）",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "correct": true
+      }
+    },
+    {
+      "suite": "memory",
+      "layout": "no-project",
+      "corrections": 3,
+      "case": "research-d",
+      "accepted": [
+        "Cedar Folio"
+      ],
+      "baseline": {
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "reason": "个人记忆：检索到 3 次相似归档记忆，且领先其他记忆 86 分，并结合当前内容得出",
+        "target": "Cedar Folio",
+        "correct": true
+      },
+      "candidate": {
+        "target": "Cedar Folio",
+        "reason": "个人记忆：检索到 3 次相似归档记忆，且领先其他记忆 88 分，并结合当前内容得出",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "correct": true
+      }
+    },
+    {
+      "suite": "memory",
+      "layout": "no-project",
+      "corrections": 3,
+      "case": "research-e",
+      "accepted": [
+        "Cedar Folio"
+      ],
+      "baseline": {
+        "target": "Cedar Folio",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "reason": "个人记忆：检索到 3 次相似归档记忆，且领先其他记忆 92 分，并结合当前内容得出",
+        "correct": true
+      },
+      "candidate": {
+        "reason": "个人记忆：检索到 3 次相似归档记忆，且领先其他记忆 93 分，并结合当前内容得出",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "target": "Cedar Folio",
+        "correct": true
+      }
+    },
+    {
+      "suite": "memory",
+      "layout": "no-project",
+      "corrections": 3,
+      "case": "stats-course",
+      "accepted": [
+        "AP统计"
+      ],
+      "baseline": {
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "reason": "个人记忆：检索到 3 次相似归档记忆，且领先其他记忆 34 分，并结合当前内容得出",
+        "target": "Cedar Folio",
+        "correct": false
+      },
+      "candidate": {
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "reason": "识别为“学习 › 统计”，并与现有文件夹“AP统计”匹配（证据：distribution、hypothesis、probability、random variable、regression、sampling、statistics、variance）",
+        "target": "AP统计",
+        "correct": true
+      }
+    },
+    {
+      "suite": "memory",
+      "layout": "no-project",
+      "corrections": 3,
+      "case": "stats-report",
+      "accepted": [
+        "AP统计"
+      ],
+      "baseline": {
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "reason": "个人记忆：检索到 3 次相似归档记忆，且领先其他记忆 42 分，并结合当前内容得出",
+        "target": "Cedar Folio",
+        "correct": false
+      },
+      "candidate": {
+        "target": "AP统计",
+        "reason": "识别为“学习 › 统计”，并与现有文件夹“AP统计”匹配（证据：distribution、hypothesis、regression、sampling、statistical、variance）",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "correct": true
+      }
+    },
+    {
+      "suite": "memory",
+      "layout": "no-project",
+      "corrections": 3,
+      "case": "neutral-final",
+      "accepted": [
+        "KEEP"
+      ],
+      "baseline": {
+        "target": "Cedar Folio",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "reason": "个人记忆：检索到 3 次相似归档记忆，且领先其他记忆 42 分，并结合当前内容得出",
+        "correct": false
+      },
+      "candidate": {
+        "target": "KEEP",
+        "reason": "现有目录中没有足够可靠的匹配，建议暂时保留原位；可直接修改目标路径来教会我（PDF / OCR）",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "correct": true
+      }
+    },
+    {
+      "suite": "memory",
+      "layout": "no-project",
+      "corrections": 3,
+      "case": "ordinary-study",
+      "accepted": [
+        "AP Biology"
+      ],
+      "baseline": {
+        "reason": "个人记忆：检索到 3 次相似归档记忆，且领先其他记忆 40 分，并结合当前内容得出",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "target": "Cedar Folio",
+        "correct": false
+      },
+      "candidate": {
+        "reason": "识别为“学习 › 生物”，并与现有文件夹“AP Biology”匹配（证据：biology、cell、dna、enzyme、genetics、protein）",
+        "target": "AP Biology",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "correct": true
+      }
+    },
+    {
+      "suite": "upgrade",
+      "layout": "no-project",
+      "corrections": 1,
+      "case": "research-d",
+      "accepted": [
+        "Cedar Folio"
+      ],
+      "candidate": {
+        "target": "Cedar Folio",
+        "reason": "个人记忆：检索到 1 次相似归档记忆，且领先其他记忆 85 分，并结合当前内容得出",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "correct": true
+      }
+    },
+    {
+      "suite": "upgrade",
+      "layout": "no-project",
+      "corrections": 1,
+      "case": "research-e",
+      "accepted": [
+        "Cedar Folio"
+      ],
+      "candidate": {
+        "target": "Cedar Folio",
+        "reason": "个人记忆：检索到 1 次相似归档记忆，且领先其他记忆 87 分，并结合当前内容得出",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "correct": true
+      }
+    },
+    {
+      "suite": "upgrade",
+      "layout": "no-project",
+      "corrections": 1,
+      "case": "stats-course",
+      "accepted": [
+        "AP统计"
+      ],
+      "candidate": {
+        "target": "AP统计",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "reason": "识别为“学习 › 统计”，并与现有文件夹“AP统计”匹配（证据：distribution、hypothesis、probability、random variable、regression、sampling、statistics、variance）",
+        "correct": true
+      }
+    },
+    {
+      "suite": "upgrade",
+      "layout": "no-project",
+      "corrections": 1,
+      "case": "stats-report",
+      "accepted": [
+        "AP统计"
+      ],
+      "candidate": {
+        "reason": "识别为“学习 › 统计”，并与现有文件夹“AP统计”匹配（证据：distribution、hypothesis、regression、sampling、statistical、variance）",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "target": "AP统计",
+        "correct": true
+      }
+    },
+    {
+      "suite": "upgrade",
+      "layout": "no-project",
+      "corrections": 1,
+      "case": "neutral-final",
+      "accepted": [
+        "KEEP"
+      ],
+      "candidate": {
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "reason": "现有目录中没有足够可靠的匹配，建议暂时保留原位；可直接修改目标路径来教会我（PDF / OCR）",
+        "target": "KEEP",
+        "correct": true
+      }
+    },
+    {
+      "suite": "upgrade",
+      "layout": "no-project",
+      "corrections": 1,
+      "case": "ordinary-study",
+      "accepted": [
+        "AP Biology"
+      ],
+      "candidate": {
+        "reason": "识别为“学习 › 生物”，并与现有文件夹“AP Biology”匹配（证据：biology、cell、dna、enzyme、genetics、protein）",
+        "target": "AP Biology",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "correct": true
+      }
+    },
+    {
+      "suite": "upgrade",
+      "layout": "no-project",
+      "corrections": 3,
+      "case": "research-d",
+      "accepted": [
+        "Cedar Folio"
+      ],
+      "candidate": {
+        "target": "Cedar Folio",
+        "reason": "个人记忆：检索到 3 次相似归档记忆，且领先其他记忆 88 分，并结合当前内容得出",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "correct": true
+      }
+    },
+    {
+      "suite": "upgrade",
+      "layout": "no-project",
+      "corrections": 3,
+      "case": "research-e",
+      "accepted": [
+        "Cedar Folio"
+      ],
+      "candidate": {
+        "target": "Cedar Folio",
+        "reason": "个人记忆：检索到 3 次相似归档记忆，且领先其他记忆 93 分，并结合当前内容得出",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "correct": true
+      }
+    },
+    {
+      "suite": "upgrade",
+      "layout": "no-project",
+      "corrections": 3,
+      "case": "stats-course",
+      "accepted": [
+        "AP统计"
+      ],
+      "candidate": {
+        "reason": "识别为“学习 › 统计”，并与现有文件夹“AP统计”匹配（证据：distribution、hypothesis、probability、random variable、regression、sampling、statistics、variance）",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "target": "AP统计",
+        "correct": true
+      }
+    },
+    {
+      "suite": "upgrade",
+      "layout": "no-project",
+      "corrections": 3,
+      "case": "stats-report",
+      "accepted": [
+        "AP统计"
+      ],
+      "candidate": {
+        "reason": "识别为“学习 › 统计”，并与现有文件夹“AP统计”匹配（证据：distribution、hypothesis、regression、sampling、statistical、variance）",
+        "target": "AP统计",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "correct": true
+      }
+    },
+    {
+      "suite": "upgrade",
+      "layout": "no-project",
+      "corrections": 3,
+      "case": "neutral-final",
+      "accepted": [
+        "KEEP"
+      ],
+      "candidate": {
+        "reason": "现有目录中没有足够可靠的匹配，建议暂时保留原位；可直接修改目标路径来教会我（PDF / OCR）",
+        "target": "KEEP",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "correct": true
+      }
+    },
+    {
+      "suite": "upgrade",
+      "layout": "no-project",
+      "corrections": 3,
+      "case": "ordinary-study",
+      "accepted": [
+        "AP Biology"
+      ],
+      "candidate": {
+        "reason": "识别为“学习 › 生物”，并与现有文件夹“AP Biology”匹配（证据：biology、cell、dna、enzyme、genetics、protein）",
+        "target": "AP Biology",
+        "signals": [
+          "32页",
+          "PDF",
+          "代表页分层抽样:18页"
+        ],
+        "correct": true
+      }
+    }
+  ]
+}

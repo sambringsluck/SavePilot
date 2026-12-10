@@ -96,13 +96,25 @@ def worker(base, case, count):
         elapsed = (time.perf_counter_ns() - start) / 1e6
     if status:
         raise RuntimeError(f"bridge exited with status {status}")
-    payload = json.dumps(json.loads(output.getvalue()), sort_keys=True, ensure_ascii=False)
+    value = json.loads(output.getvalue())
+    payload = json.dumps(value, sort_keys=True, ensure_ascii=False)
+    # This one English homework fixture has a deliberately translated filename.
+    # Require the known old or new spelling and compare every other field verbatim.
+    homework_name = None
+    for item in value if isinstance(value, list) else [value]:
+        if Path(item["source"]).name == "hw3.txt":
+            homework_name = item["proposed_file_name"]
+            if homework_name not in ("AP物理C_力学_作业3.txt", "AP Physics C_Mechanics_Homework 3.txt"):
+                raise ValueError(f"Unexpected homework name: {homework_name}")
+            item["proposed_file_name"] = "HOMEWORK_NAME"
+    comparable = json.dumps(value, sort_keys=True, ensure_ascii=False)
     peak = None
     if sys.platform != "win32":
         import resource
         rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
         peak = rss / (2**20 if sys.platform == "darwin" else 1024)
     return dict(ms=elapsed, peak_process_mib=peak, payload_sha256=sha256(payload.encode()).hexdigest(),
+                comparable_sha256=sha256(comparable.encode()).hexdigest(), homework_name=homework_name,
                 counters=metrics if count else None)
 
 
@@ -136,6 +148,7 @@ def run():
             measured = {key: [] for key in versions}
             counters = {}
             fingerprints = set()
+            names = {key: set() for key in versions}
             for round_num in range(-1, args.rounds):
                 order = list(versions)
                 rng.shuffle(order)
@@ -145,12 +158,13 @@ def run():
                         command.append("--count")
                     environment = dict(os.environ, PYTHONPATH=str(versions[key]), PYTHONHASHSEED="0")
                     sample = json.loads(subprocess.check_output(command, env=environment))
-                    fingerprints.add(sample["payload_sha256"])
+                    fingerprints.add(sample["comparable_sha256"])
+                    names[key].add(sample["homework_name"])
                     if round_num == -1:
                         counters[key] = sample["counters"]
                     else:
                         measured[key].append(sample)
-            if len(fingerprints) != 1:
+            if len(fingerprints) != 1 or any(len(spellings) != 1 for spellings in names.values()):
                 raise RuntimeError(f"{case}: output differs between versions or rounds")
             summary = {}
             for key, samples in measured.items():
@@ -170,6 +184,7 @@ def run():
             ratios.sort()
             summary["p50_speedup"] = summary["baseline"]["p50_ms"] / summary["candidate"]["p50_ms"]
             summary["paired_bootstrap_speedup_95"] = [ratios[124], ratios[4874]]
+            summary["homework_names"] = {key: spellings.pop() for key, spellings in names.items()}
             results[case] = summary
         print(json.dumps(dict(baseline=args.baseline, rounds=args.rounds, large_mb=args.large_mb,
                               platform=platform.platform(), python=sys.version, results=results), indent=2))

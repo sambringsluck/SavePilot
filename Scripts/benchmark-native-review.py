@@ -78,6 +78,8 @@ def compile_binaries(build, revision, versions=("baseline", "candidate"), optimi
                 flags += ["-D", "REVIEW_ACTIONS"]
             if path.stem == "Models" and "struct ReviewChoice:" in content:
                 flags += ["-D", "REVIEW_CHOICE_PATHS"]
+            if path.stem == "AppModel" and "func sourceForSharing(" in content:
+                flags += ["-D", "REVIEW_SHARING"]
             if path.stem == "AppModel" and "func useDeepSeekKeyForSession()" in content:
                 flags.extend(["-D", "SESSION_CREDENTIALS"])
             target = generated / path.name

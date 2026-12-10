@@ -37,7 +37,7 @@ enum AppleFoundationRecommender {
             let prompt = """
             文件名：\(source.lastPathComponent)
             文件类型：\(content.kind)
-            分析信号：\(content.signals.joined(separator: "、"))
+            内容摘要：\(content.summary)
             识别实体：\(content.entities.joined(separator: "、"))
             内容：\(String(content.text.prefix(7_000)))
 

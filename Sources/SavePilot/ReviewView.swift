@@ -303,6 +303,8 @@ private struct SuggestionDetail: View {
     @State private var editedPath: String
     @State private var editedFileName: String
     @State private var editingPlan = false
+    @State private var displayedRevision: ContentRevision?
+    @State private var showingShareError = false
     @State private var displayedPathSuggestions: [String] = []
     @State private var pathSearchTask: Task<Void, Never>?
     @FocusState private var pathFieldFocused: Bool
@@ -346,6 +348,12 @@ private struct SuggestionDetail: View {
             if editedFileName == old { editedFileName = new }
         }
         .onSubmit { confirmCurrentChoice(expecting: displayed) }
+        .onAppear { displayedRevision = ContentRevision(suggestion.source) }
+        .alert("无法分享", isPresented: $showingShareError) {
+            Button("好", role: .cancel) {}
+        } message: {
+            Text("原文件已更改或无法读取。请检查来源目录，再重新扫描。")
+        }
         .onDisappear { pathSearchTask?.cancel() }
     }
 
@@ -549,6 +557,13 @@ private struct SuggestionDetail: View {
                     .foregroundStyle(.secondary)
                     .lineSpacing(3)
                     .textSelection(.enabled)
+                let signals = model.extractionSignals(for: suggestion)
+                if !signals.isEmpty {
+                    Text("提取记录：\(signals.joined(separator: "、"))")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .textSelection(.enabled)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.top, 6)
@@ -563,6 +578,12 @@ private struct SuggestionDetail: View {
             Menu("其他操作") {
                 Button("在 Finder 中查看") { model.reveal(suggestion.source) }
                 Button("选择位置并确认…") { model.chooseAndConfirm(suggestion, fileName: editedFileName) }
+            }
+            .fixedSize()
+            ReviewShareButton {
+                let source = model.sourceForSharing(suggestion, asSeen: displayedRevision)
+                if source == nil { showingShareError = true }
+                return source
             }
             .fixedSize()
             Spacer(minLength: 4)
@@ -661,6 +682,48 @@ private struct SuggestionDetail: View {
 
     private var isDirectory: Bool {
         (try? suggestion.source.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
+    }
+}
+
+/// Resolve the original file at button press, before handing it to the system picker.
+private struct ReviewShareButton: NSViewRepresentable {
+    let sourceForSharing: () -> URL?
+
+    func makeCoordinator() -> Coordinator { Coordinator(sourceForSharing) }
+
+    func makeNSView(context: Context) -> NSButton {
+        let button = NSButton(title: "分享…", target: context.coordinator, action: #selector(Coordinator.share(_:)))
+        button.image = NSImage(systemSymbolName: "square.and.arrow.up", accessibilityDescription: nil)
+        button.imagePosition = .imageLeading
+        button.bezelStyle = .rounded
+        button.controlSize = .large
+        button.toolTip = "通过隔空投送或其他系统服务分享原文件"
+        button.sendAction(on: .leftMouseDown)
+        return button
+    }
+
+    func updateNSView(_ button: NSButton, context: Context) {
+        context.coordinator.sourceForSharing = sourceForSharing
+    }
+
+    static func dismantleNSView(_ button: NSButton, coordinator: Coordinator) {
+        coordinator.picker?.close()
+    }
+
+    @MainActor final class Coordinator: NSObject {
+        var sourceForSharing: () -> URL?
+        var picker: NSSharingServicePicker?
+
+        init(_ sourceForSharing: @escaping () -> URL?) {
+            self.sourceForSharing = sourceForSharing
+        }
+
+        @objc func share(_ sender: NSButton) {
+            guard let source = sourceForSharing() else { return }
+            let picker = NSSharingServicePicker(items: [source])
+            self.picker = picker
+            picker.show(relativeTo: sender.bounds, of: sender, preferredEdge: .maxY)
+        }
     }
 }
 

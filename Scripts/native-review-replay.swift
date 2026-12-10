@@ -114,6 +114,12 @@ struct ReviewReplay {
         let keep = row(source, inbox)
         precondition(keep.reviewAction == .keep && keep.reviewSummary == "建议保留原位")
         model.suggestions = [keep]
+        #if REVIEW_SHARING
+        let stamp = ContentRevision(source)
+        precondition(model.sourceForSharing(keep, asSeen: stamp) == source)
+        precondition(model.sourceForSharing(row(source, archive), asSeen: stamp) == nil)
+        precondition(model.suggestions.map(\.id) == [keep.id] && model.moveHistory.isEmpty)
+        #endif
         model.confirmEditedPath(inbox.path, for: keep)
         precondition(model.suggestions.isEmpty && model.moveHistory.isEmpty && fm.fileExists(atPath: source.path))
 
@@ -268,6 +274,13 @@ struct ReviewReplay {
             await model.startInitialAnalysis()
             try await settle()
             precondition(model.suggestions.map(\.source.standardizedFileURL.path) == [unconfirmed.standardizedFileURL.path])
+            #if REVIEW_SHARING
+            let queued = model.suggestions[0]
+            precondition(model.sourceForSharing(queued, asSeen: nil) == unconfirmed)
+            try Data("replacement at same path".utf8).write(to: unconfirmed, options: .atomic)
+            precondition(model.sourceForSharing(queued, asSeen: ContentRevision(unconfirmed)) == nil)
+            precondition(model.suggestions.map(\.id) == [queued.id] && !store.contains(unconfirmed))
+            #endif
             print("Cold startup recovered only the outstanding file.")
             return
         }

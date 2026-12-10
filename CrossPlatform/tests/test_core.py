@@ -246,7 +246,7 @@ class SavePilotCoreTests(unittest.TestCase):
         )
         match = classify_subject("hw3", content.text)
         self.assertEqual(match[0], "物理")
-        self.assertEqual(suggest_filename(Path("hw3.pdf"), content, match[0]), "AP物理C_力学_作业3.pdf")
+        self.assertEqual(suggest_filename(Path("hw3.pdf"), content, match[0]), "AP Physics C_Mechanics_Homework 3.pdf")
 
     def test_standalone_ieo_document_uses_project_folder(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -290,7 +290,29 @@ class SavePilotCoreTests(unittest.TestCase):
 
     def test_generic_invoice_naming(self):
         content = ExtractedContent("Invoice A1 amount due tax 2026-10-16", "PDF", "invoice amount due tax", [])
-        self.assertEqual(suggest_filename(Path("scan001.pdf"), content, None), "发票_2026-10-16.pdf")
+        self.assertEqual(suggest_filename(Path("scan001.pdf"), content, None), "Invoice_2026-10-16.pdf")
+
+    def test_bilingual_names_follow_the_document_and_require_event_identity(self):
+        cases = [
+            ("scan001.pdf", "Seminar on Social Choice. Speaker: Dana. Venue: Main Hall. 2026-10-16", "统计", "Seminar_2026-10-16.pdf"),
+            ("download.pdf", "Graduate Seminar\nSpeaker: Dr. Rowan. Agenda: discussion of regional water quality.", None, "Seminar.pdf"),
+            ("download.pdf", "Graduate Seminar Speaker: Dr. Rowan. Agenda: discussion of regional water quality.", None, "Seminar.pdf"),
+            ("未命名.pdf", "城市水文研讨会\n主讲人介绍，随后交流。议程包括报告和提问。", None, "研讨会.pdf"),
+            ("未命名.pdf", "城市水文研讨会 主讲人介绍，随后交流。议程包括报告和提问。", None, "研讨会.pdf"),
+            ("file1.pdf", "Meeting Minutes. Attendees discussed the speaker for the upcoming seminar.", None, "Meeting Minutes.pdf"),
+            ("file1.pdf", "Seminar on Marine Ecology", None, "Seminar.pdf"),
+            ("未命名.pdf", "专题研讨会：风险模型。主讲嘉宾及议程见附件。2026年10月16日", None, "研讨会_2026-10-16.pdf"),
+            ("scan001.pdf", "Receipt: paid in full for a seminar. Total amount due today.", None, "Receipt.pdf"),
+            ("scan001.pdf", "The author attended a seminar. The keynote speaker discussed trends.", None, None),
+            ("hw3.pdf", "物理力学作业3：复习运动与动量，课堂上还引用了研讨会的议程。", "物理", "物理_力学_作业3.pdf"),
+            ("scan001.pdf", "发票 税额与价税合计 2026年10月16日", None, "发票_2026-10-16.pdf"),
+            ("Fieldwork Forum.pdf", "Seminar on ecology. Speaker: Alex.", None, None),
+            ("论语.pdf", "专题研讨会：嘉宾与主讲。", None, None),
+        ]
+        for name, body, subject, expected in cases:
+            with self.subTest(name=name, body=body):
+                content = ExtractedContent(body, "PDF", body[:60], [])
+                self.assertEqual(suggest_filename(Path(name), content, subject), expected)
 
     def test_sensitive_credentials_are_redacted_and_named(self):
         from savepilot.core import _sanitize_sensitive
@@ -306,7 +328,7 @@ class SavePilotCoreTests(unittest.TestCase):
         )
         self.assertEqual(
             suggest_filename(Path("1009.docx"), content, None),
-            "敏感账号凭证_请勿分享.docx",
+            "Sensitive Credentials_Do Not Share.docx",
         )
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

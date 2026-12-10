@@ -50,6 +50,8 @@ A project-intent gate separates topical similarity from destination purpose. A m
 
 If the chosen candidate folder is itself under an incompatible parent, SavePilot does not discard a correct content match. It first creates a relocation prerequisite for the whole candidate folder and shows the planned final folder on dependent file suggestions. Those files pause until the folder decision is made; acceptance synchronizes its actual new path, while rejection returns them to the current folder path.
 
+The native macOS review window can share the original file or folder through the system sharing picker. The user chooses the service and destination. Opening or dismissing the picker preserves the review decision, edits and move history. Incoming AirDrop files follow the ordinary stable-file workflow when they land in a watched folder.
+
 ### 4.3 Folder audit
 
 The user can select any folder. SavePilot builds a majority-topic profile, expands the sample when early files disagree, identifies strong file and child-folder outliers, and recommends alternative paths without changing the originals automatically. Parent-folder intent and child-folder content are scored separately so implementation artifacts do not mask a misplaced project.
@@ -85,7 +87,7 @@ It records subject affinity and naming style, but it is never a substitute for c
 - Treat choosing the original name or editing the proposal as training feedback.
 - Resolve collisions by adding a numeric suffix; never overwrite.
 
-Example: `hw3.pdf` + “AP Physics C: Mechanics Homework #3” → `AP物理C_力学_作业3.pdf`.
+For low-information filenames, follow the language of the document. An English seminar notice can yield `Seminar.pdf`, and a Chinese seminar notice can yield `研讨会.pdf`. Preserve the extension and let the user review the proposal.
 
 ## 8. Evaluation strategy
 

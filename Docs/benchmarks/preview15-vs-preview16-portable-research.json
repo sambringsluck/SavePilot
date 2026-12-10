@@ -1,0 +1,178 @@
+{
+  "baseline": "v1.2.0-preview.15",
+  "candidate": "v1.2.0-preview.16",
+  "method": "normal desktop_bridge analyze --review on generated synthetic PDFs/TeX and indexed folders; controls include late diagnostic variants; not a blind holdout",
+  "cases": [
+    {
+      "id": "basic",
+      "existing_project": true,
+      "expected": "Juniper Award",
+      "baseline": "Juniper Award",
+      "candidate": "Juniper Award",
+      "baseline_reason": "对比式内容检索、目录一致度与用途门控一致指向该目录",
+      "candidate_reason": "研究交付件的项目名称与已有目录匹配"
+    },
+    {
+      "id": "methods",
+      "existing_project": true,
+      "expected": "Juniper Award",
+      "baseline": "统计",
+      "candidate": "Juniper Award",
+      "baseline_reason": "层级学科识别为“学习 › 统计”",
+      "candidate_reason": "研究交付件的项目名称与已有目录匹配"
+    },
+    {
+      "id": "technical-note",
+      "existing_project": true,
+      "expected": "Juniper Award",
+      "baseline": "Juniper Award",
+      "candidate": "Juniper Award",
+      "baseline_reason": "对比式内容检索、目录一致度与用途门控一致指向该目录",
+      "candidate_reason": "研究交付件的项目名称与已有目录匹配"
+    },
+    {
+      "id": "statistics",
+      "existing_project": true,
+      "expected": "统计",
+      "baseline": "统计",
+      "candidate": "统计",
+      "baseline_reason": "层级学科识别为“学习 › 统计”",
+      "candidate_reason": "层级学科识别为“学习 › 统计”"
+    },
+    {
+      "id": "math-training",
+      "existing_project": true,
+      "expected": "数学",
+      "baseline": "数学",
+      "candidate": "数学",
+      "baseline_reason": "层级学科识别为“学习 › 数学”，并匹配已有目录",
+      "candidate_reason": "层级学科识别为“学习 › 数学”，并匹配已有目录"
+    },
+    {
+      "id": "weak-final",
+      "existing_project": true,
+      "expected": "KEEP",
+      "baseline": "KEEP",
+      "candidate": "KEEP",
+      "baseline_reason": "证据不足或候选太接近，建议保留原位",
+      "candidate_reason": "证据不足或候选太接近，建议保留原位"
+    },
+    {
+      "id": "unrelated",
+      "existing_project": true,
+      "expected": "KEEP",
+      "baseline": "统计",
+      "candidate": "KEEP",
+      "baseline_reason": "层级学科识别为“学习 › 统计”",
+      "candidate_reason": "研究交付件缺少唯一匹配的项目目录，建议保留原位"
+    },
+    {
+      "id": "course-with-award",
+      "existing_project": true,
+      "expected": "统计",
+      "baseline": "统计",
+      "candidate": "统计",
+      "baseline_reason": "层级学科识别为“学习 › 统计”",
+      "candidate_reason": "层级学科识别为“学习 › 统计”"
+    },
+    {
+      "id": "basic",
+      "existing_project": false,
+      "expected": "KEEP",
+      "baseline": "KEEP",
+      "candidate": "KEEP",
+      "baseline_reason": "证据不足或候选太接近，建议保留原位",
+      "candidate_reason": "研究交付件缺少唯一匹配的项目目录，建议保留原位"
+    },
+    {
+      "id": "methods",
+      "existing_project": false,
+      "expected": "KEEP",
+      "baseline": "统计",
+      "candidate": "KEEP",
+      "baseline_reason": "层级学科识别为“学习 › 统计”",
+      "candidate_reason": "研究交付件缺少唯一匹配的项目目录，建议保留原位"
+    },
+    {
+      "id": "technical-note",
+      "existing_project": false,
+      "expected": "KEEP",
+      "baseline": "KEEP",
+      "candidate": "KEEP",
+      "baseline_reason": "证据不足或候选太接近，建议保留原位",
+      "candidate_reason": "研究交付件缺少唯一匹配的项目目录，建议保留原位"
+    },
+    {
+      "id": "statistics",
+      "existing_project": false,
+      "expected": "统计",
+      "baseline": "统计",
+      "candidate": "统计",
+      "baseline_reason": "层级学科识别为“学习 › 统计”",
+      "candidate_reason": "层级学科识别为“学习 › 统计”"
+    },
+    {
+      "id": "math-training",
+      "existing_project": false,
+      "expected": "数学",
+      "baseline": "数学",
+      "candidate": "数学",
+      "baseline_reason": "层级学科识别为“学习 › 数学”，并匹配已有目录",
+      "candidate_reason": "层级学科识别为“学习 › 数学”，并匹配已有目录"
+    },
+    {
+      "id": "weak-final",
+      "existing_project": false,
+      "expected": "KEEP",
+      "baseline": "KEEP",
+      "candidate": "KEEP",
+      "baseline_reason": "证据不足或候选太接近，建议保留原位",
+      "candidate_reason": "证据不足或候选太接近，建议保留原位"
+    },
+    {
+      "id": "unrelated",
+      "existing_project": false,
+      "expected": "KEEP",
+      "baseline": "统计",
+      "candidate": "KEEP",
+      "baseline_reason": "层级学科识别为“学习 › 统计”",
+      "candidate_reason": "研究交付件缺少唯一匹配的项目目录，建议保留原位"
+    },
+    {
+      "id": "course-with-award",
+      "existing_project": false,
+      "expected": "统计",
+      "baseline": "统计",
+      "candidate": "统计",
+      "baseline_reason": "层级学科识别为“学习 › 统计”",
+      "candidate_reason": "层级学科识别为“学习 › 统计”"
+    },
+    {
+      "id": "weak-final-single-course",
+      "existing_project": false,
+      "expected": "KEEP",
+      "baseline": "统计",
+      "candidate": "KEEP",
+      "baseline_reason": "对比式内容检索、目录一致度与用途门控一致指向该目录",
+      "candidate_reason": "证据不足或候选太接近，建议保留原位"
+    },
+    {
+      "id": "two-methods-course-index",
+      "existing_project": false,
+      "expected": "KEEP",
+      "baseline": "AP Statistics",
+      "candidate": "KEEP",
+      "baseline_reason": "对比式内容检索、目录一致度与用途门控一致指向该目录",
+      "candidate_reason": "研究交付件缺少唯一匹配的项目目录，建议保留原位"
+    },
+    {
+      "id": "two-methods-course-index",
+      "existing_project": true,
+      "expected": "Juniper Award",
+      "baseline": "AP Statistics",
+      "candidate": "Juniper Award",
+      "baseline_reason": "对比式内容检索、目录一致度与用途门控一致指向该目录",
+      "candidate_reason": "研究交付件的项目名称与已有目录匹配"
+    }
+  ]
+}

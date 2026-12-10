@@ -1,0 +1,82 @@
+{
+  "research": [
+    "Credit for cooperation in repeated interactions. A model of bounded memory and reciprocal play.",
+    "Mechanism design: a credit ledger tracks past promises and changes the payoff for defection.",
+    "Noise perturbs cooperation. The distribution of balances shifts the probability of repayment.",
+    "Team research defense. We explain identification, design assumptions and robustness to judges.",
+    "Under repeated play, a temporary penalty changes incentives and repayment behavior.",
+    "Results compare cooperation, repeated interactions and credit balances across alternative rules.",
+    "The contribution is a mechanism for sustaining cooperation with limited recall."
+  ],
+  "controls": {
+    "stats-course": [
+      "AP Statistics Unit Review",
+      [
+        "AP Statistics course lecture. A sampling distribution describes the variation in a sample mean.",
+        "Exercise: conduct a hypothesis test. Interpret a confidence interval, regression and variance.",
+        "Class activity. Explain a random variable, probability and sampling."
+      ]
+    ],
+    "stats-report": [
+      "Statistical Methods Report",
+      [
+        "A statistical research report on inference for dependent samples.",
+        "The sampling distribution and variance of the estimator change with the missingness mechanism.",
+        "Regression estimates, hypothesis testing and a confidence interval quantify uncertainty."
+      ]
+    ],
+    "neutral-final": [
+      "Final",
+      [
+        "Room itinerary and table assignments. Bring the paper badges to the registration desk.",
+        "Check the seating list and return the spare umbrellas when the door closes."
+      ]
+    ],
+    "ordinary-study": [
+      "Biology Study Guide",
+      [
+        "Biology course study guide. Worksheet: compare the structure of a cell and its membrane.",
+        "Explain enzyme binding and the roles of protein, genetics and DNA in living cells."
+      ]
+    ],
+    "nonstats-sampling": [
+      "Field notes",
+      [
+        "A list of stone colors from the river walk. Slate, caramel, chalk white and yellow.",
+        "Index cards document stream bends, limestone outcrops and photographs of the river bank."
+      ]
+    ]
+  },
+  "variants": [
+    [
+      "research-a",
+      "Aster Award Final Beamer",
+      "First-round defense of the mechanism."
+    ],
+    [
+      "research-b",
+      "Aster Award Presentation",
+      "A revised explanation of repayment under repeated play."
+    ],
+    [
+      "research-c",
+      "Aster Award Oral Defense",
+      "Team response to the panel on ledger incentives."
+    ],
+    [
+      "research-d",
+      "Aster Award Final Slides",
+      "Extension with unequal recall and a new penalty rule."
+    ],
+    [
+      "research-e",
+      "Aster Award Panel Brief",
+      "Counterfactual comparison of balances in repeated interaction."
+    ],
+    [
+      "research-short",
+      "Aster Final Beamer",
+      "Credit allocation and reciprocity in repeated interactions."
+    ]
+  ]
+}

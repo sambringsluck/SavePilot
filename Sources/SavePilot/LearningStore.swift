@@ -46,6 +46,17 @@ final class LearningStore {
         let evidence: String
         let approvals: Int
         let rejections: Int
+        var matchesResearchProject = false
+    }
+
+    private struct TrainingKey: Hashable {
+        let path: String
+        let ext: String
+    }
+
+    private struct ApprovedExample {
+        let terms: Set<String>
+        let submission: ResearchSubmission?
     }
 
     struct TrainingEvent: Codable {
@@ -61,6 +72,12 @@ final class LearningStore {
         let approvedFileName: String?
     }
 
+    private struct TrainingBucket {
+        var examples: [ApprovedExample]
+        var byRuleTerms: [Set<String>: [ApprovedExample]] = [:]
+    }
+
+    private var approvedExamples: [TrainingKey: TrainingBucket] = [:]
     private var rules: [Rule]
     private var novelClusters: [NovelCluster]
     private var trainingEvents: [TrainingEvent]
@@ -131,23 +148,20 @@ final class LearningStore {
     }
 
     func recommendation(for source: URL, content: ExtractedContent, roots: [URL]) -> Recommendation? {
+        guard !rules.isEmpty else { return nil }
         let terms = queryTerms(source: source, content: content)
         let ext = source.pathExtension.lowercased()
-        let candidates = rules.compactMap { rule -> (Rule, Double)? in
+        let submission = ResearchSubmission(source: source, text: content.text.isEmpty ? content.summary : content.text)
+        let candidates = rules.compactMap { rule -> (rule: Rule, score: Double, projectMatch: Bool)? in
             guard rule.approvals > rule.rejections else { return nil }
             let destination = URL(fileURLWithPath: rule.destinationPath, isDirectory: true).standardizedFileURL
             guard FileManager.default.fileExists(atPath: destination.path),
                   roots.contains(where: { root in
                       let rootPath = root.standardizedFileURL.path
                       return destination.path == rootPath || destination.path.hasPrefix(rootPath + "/")
-                  })
+                  }),
+                  let evidence = similarity(to: rule, terms: terms, submission: submission)
             else { return nil }
-            let memoryTerms = Set(rule.terms)
-            let shared = terms.intersection(memoryTerms)
-            guard shared.count >= 2 else { return nil }
-            let coverage = Double(shared.count) / Double(max(1, terms.count))
-            let specificity = Double(shared.count) / Double(max(1, memoryTerms.count))
-            let lexical = coverage * 0.72 + specificity * 0.28
             let extensionBonus = !ext.isEmpty && ext == rule.fileExtension ? 0.055 : 0
             let approvalBonus = min(0.16, log1p(Double(rule.approvals)) * 0.055)
             let rejectionPenalty = negativePenalty(
@@ -155,20 +169,79 @@ final class LearningStore {
                 destinationPath: rule.destinationPath,
                 fileExtension: ext
             )
-            return (rule, lexical + extensionBonus + approvalBonus - rejectionPenalty)
-        }.sorted { $0.1 > $1.1 }
-        guard let best = candidates.first, best.1 >= 0.24 else { return nil }
-        let second = candidates.dropFirst().first?.1 ?? 0
-        let margin = best.1 - second
-        guard margin >= 0.055 || (best.0.approvals >= 3 && best.1 >= 0.42) else { return nil }
-        let confidence = min(0.97, 0.57 + best.1 * 0.31 + margin * 0.20)
+            return (rule, evidence.score + extensionBonus + approvalBonus - rejectionPenalty, evidence.projectMatch)
+        }.sorted { $0.score > $1.score }
+        let projectMatches = candidates.filter(\.projectMatch)
+        let eligible = projectMatches.isEmpty ? candidates : projectMatches
+        guard let best = eligible.first, best.score >= 0.24 else { return nil }
+        let runnerUp = eligible.dropFirst().first { $0.rule.destinationPath != best.rule.destinationPath }
+        let margin = best.score - (runnerUp?.score ?? 0)
+        guard margin >= 0.055 || (!best.projectMatch && best.rule.approvals >= 3 && best.score >= 0.42) else { return nil }
+        let confidence = min(0.97, 0.57 + best.score * 0.31 + margin * 0.20)
         return Recommendation(
-            destination: URL(fileURLWithPath: best.0.destinationPath, isDirectory: true),
+            destination: URL(fileURLWithPath: best.rule.destinationPath, isDirectory: true),
             confidence: confidence,
-            evidence: "检索到 \(best.0.approvals) 次相似归档记忆，且领先其他记忆 \(Int(margin * 100)) 分",
-            approvals: best.0.approvals,
-            rejections: best.0.rejections
+            evidence: "检索到 \(best.rule.approvals) 次相似归档记忆，且领先其他记忆 \(Int(margin * 100)) 分",
+            approvals: best.rule.approvals,
+            rejections: best.rule.rejections,
+            matchesResearchProject: best.projectMatch
         )
+    }
+
+    private func similarity(to rule: Rule, terms: Set<String>, submission: ResearchSubmission?) -> (score: Double, projectMatch: Bool)? {
+        let stored = Set(rule.terms.filter(Self.isMeaningful))
+        let lexicalRule = Self.lexical(terms, stored)
+        guard lexicalRule != nil || submission != nil else { return nil }
+        let supporting = examples(for: rule, terms: stored)
+        guard !supporting.isEmpty else {
+            // Some older rules predate the retained event log. Keep their genuine terms and counts.
+            return lexicalRule.map { ($0, false) }
+        }
+        return supporting.compactMap { example -> (score: Double, projectMatch: Bool)? in
+            let lexical = Self.lexical(terms, example.terms)
+            guard let prior = example.submission else { return lexical.map { ($0, false) } }
+            guard let submission else { return nil }
+            let previousIdentity = prior.identityTerms.filter(Self.isMeaningful)
+            let currentIdentity = submission.identityTerms.filter(Self.isMeaningful)
+            if !currentIdentity.isDisjoint(with: previousIdentity) {
+                return (max(0.64, lexical ?? 0), true)
+            }
+            // Unnamed submissions need distinctive overlap with an individual confirmed document.
+            guard previousIdentity.isEmpty, currentIdentity.isEmpty,
+                  terms.intersection(example.terms).count >= 4, Self.jaccard(terms, example.terms) >= 0.55
+            else { return nil }
+            return lexical.map { ($0, false) }
+        }.max {
+            if $0.projectMatch != $1.projectMatch { return !$0.projectMatch }
+            return $0.score < $1.score
+        }
+    }
+
+    private func examples(for rule: Rule, terms: Set<String>) -> [ApprovedExample] {
+        let key = TrainingKey(path: rule.destinationPath, ext: rule.fileExtension)
+        if let matches = approvedExamples[key]?.byRuleTerms[terms] { return matches }
+        if approvedExamples[key] == nil {
+            let examples = trainingEvents.compactMap { event -> ApprovedExample? in
+                guard event.outcome == "approved", event.destinationPath == key.path, event.fileExtension == key.ext else { return nil }
+                let source = URL(fileURLWithPath: event.fileName)
+                // Older extractors appended this footer after whitespace-normalizing the author's text.
+                let body = event.summary.components(separatedBy: "\n技术信号：").first ?? event.summary
+                return ApprovedExample(
+                    terms: tokenSet("\(source.deletingPathExtension().lastPathComponent) \(body)"),
+                    submission: ResearchSubmission(source: source, text: body)
+                )
+            }
+            approvedExamples[key] = TrainingBucket(examples: examples)
+        }
+        let matches = (approvedExamples[key]?.examples ?? []).filter { Self.jaccard(terms, $0.terms) >= 0.18 }
+        approvedExamples[key]?.byRuleTerms[terms] = matches
+        return matches
+    }
+
+    private static func lexical(_ query: Set<String>, _ stored: Set<String>) -> Double? {
+        let shared = query.intersection(stored).count
+        guard shared >= 2 else { return nil }
+        return 0.72 * Double(shared) / Double(query.count) + 0.28 * Double(shared) / Double(stored.count)
     }
 
     func record(
@@ -246,6 +319,7 @@ final class LearningStore {
         rules.removeAll()
         novelClusters.removeAll()
         trainingEvents.removeAll()
+        approvedExamples.removeAll()
         defaults.removeObject(forKey: key)
         defaults.removeObject(forKey: legacyKey)
         defaults.removeObject(forKey: clusterKey)
@@ -274,12 +348,12 @@ final class LearningStore {
             rules[$0].fileExtension == fileExtension && rules[$0].destinationPath == destinationPath
         }
         let ranked = eligible.map { index in
-            (index, Self.jaccard(terms, Set(rules[index].terms)))
+            (index, Self.jaccard(terms, Set(rules[index].terms.filter(Self.isMeaningful))))
         }.sorted { $0.1 > $1.1 }
         let threshold = approved ? 0.18 : 0.12
         if let best = ranked.first, best.1 >= threshold {
             let index = best.0
-            rules[index].terms = Array(Set(rules[index].terms).union(terms).prefix(100))
+            rules[index].terms = Array(Set(rules[index].terms.filter(Self.isMeaningful)).union(terms).prefix(100))
             if approved {
                 rules[index].approvals += 1
                 rules[index].rejections = max(0, rules[index].rejections - 1)
@@ -305,7 +379,7 @@ final class LearningStore {
                 && $0.fileExtension == fileExtension
                 && $0.rejections > 0
         }.reduce(0.0) { penalty, rule in
-            let similarity = Self.jaccard(terms, Set(rule.terms))
+            let similarity = Self.jaccard(terms, Set(rule.terms.filter(Self.isMeaningful)))
             guard similarity >= 0.12 else { return penalty }
             let strength = min(0.62, Double(rule.rejections) * 0.22)
             return max(penalty, similarity * strength)
@@ -315,7 +389,7 @@ final class LearningStore {
     private static func rebuildRules(from events: [TrainingEvent]) -> [Rule] {
         var result: [Rule] = []
         for event in events.sorted(by: { $0.createdAt < $1.createdAt }) {
-            let terms = Set(event.terms)
+            let terms = Set(event.terms.filter(isMeaningful))
             let eligible = result.indices.filter {
                 result[$0].fileExtension == event.fileExtension
                     && result[$0].destinationPath == event.destinationPath
@@ -366,6 +440,11 @@ final class LearningStore {
         proposedFileName: String? = nil,
         approvedFileName: String? = nil
     ) {
+        let path = destination.standardizedFileURL.path
+        approvedExamples[TrainingKey(path: path, ext: source.pathExtension.lowercased())] = nil
+        if trainingEvents.count == 2_000, let oldest = trainingEvents.first {
+            approvedExamples[TrainingKey(path: oldest.destinationPath, ext: oldest.fileExtension)] = nil
+        }
         trainingEvents.append(TrainingEvent(
             id: UUID(),
             fileName: source.lastPathComponent,
@@ -382,7 +461,27 @@ final class LearningStore {
         defaults.set(try? JSONEncoder().encode(trainingEvents), forKey: eventKey)
     }
 
+    private static let stopWords: Set<String> = [
+        "an", "and", "are", "as", "at", "be", "been", "by", "can", "for", "from", "has", "have", "in",
+        "into", "is", "it", "its", "of", "on", "or", "our", "that", "the", "their", "these", "this",
+        "those", "to", "was", "we", "were", "which", "will", "with", "you", "your",
+        "copy", "document", "draft", "file", "files", "final", "finals", "full", "new", "page", "pages", "revision", "version",
+        "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "md", "xml", "ocr", "office",
+        "技术信号", "代表页分层抽样", "长文本分层抽样", "扫描件ocr", "spotlight索引", "可读文本", "正文",
+        "markdown正文", "xml内容", "quick", "look预览分析",
+        "文档", "文件", "副本", "最终", "草稿", "终稿", "最终版"
+    ]
+
+    private static func isMeaningful(_ term: String) -> Bool {
+        guard term.count >= 2, !stopWords.contains(term), term.contains(where: \.isLetter) else { return false }
+        if term.hasSuffix("页"), term.drop(while: { $0 == "第" }).dropLast().allSatisfy(\.isNumber) { return false }
+        for prefix in ["v", "rev", "page"] where term.hasPrefix(prefix) {
+            if term.dropFirst(prefix.count).allSatisfy(\.isNumber) { return false }
+        }
+        return true
+    }
+
     private func tokenSet(_ text: String) -> Set<String> {
-        Set(text.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init).filter { $0.count >= 2 })
+        Set(text.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init).filter(Self.isMeaningful))
     }
 }

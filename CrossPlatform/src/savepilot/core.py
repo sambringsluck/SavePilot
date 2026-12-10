@@ -424,43 +424,91 @@ def _low_information_name(stem: str) -> bool:
     value = stem.strip().lower()
     return bool(
         re.fullmatch(r"(?:hw|homework|assignment)[ _-]*\d{0,3}", value)
-        or re.fullmatch(r"(?:untitled|document|doc|scan|scanned|image|img|download|file)[ _-]*\d{0,6}", value)
-        or value.isdigit() or len(value) < 4 or len(value) > 120
+        or re.fullmatch(r"(?:untitled|document|doc|scan|scanned|image|img|download|file|未命名|新建文档|无标题|無標題|文档|文檔|扫描件?|掃描件?|图片|圖片|文件|下载|下載)[ _-]*\d{0,6}", value)
+        or value.isdigit()
     )
+
+
+# Destination labels are user-facing directory names; the suggested filename
+# can use a different language from that directory.
+_ENGLISH_SUBJECTS = {
+    "物理": "Physics", "数学": "Mathematics", "统计": "Statistics", "经济学": "Economics",
+    "计算机": "Computer Science", "化学": "Chemistry", "生物": "Biology",
+    "地理": "Geography", "历史": "History", "语言": "Language",
+}
+
+def _seminar_heading(text: str) -> bool:
+    # Plain PDF and OpenXML text can lose its line breaks during extraction.
+    # Require the event in the heading plus an independent event detail.
+    heading = re.split(r"[.!?。！？\n]", text.strip(), maxsplit=1)[0][:120].casefold()
+    if not re.search(r"\bseminar\b|研[讨討][会會]", heading):
+        return False
+    if re.search(r"\b(?:receipt|invoice|paid|worksheet|lecture notes|homework|textbook|minutes|exam|attend(?:ed)?|cites?|cited)\b"
+                 r"|会议纪要|会议记录|提及|收据|收據|发票|讲义|講義|作业|引用|参加了|参加过", heading):
+        return False
+    if re.match(r"^(?:(?:research|departmental|academic|weekly) )?seminar(?:$|\s+(?:on|in|programme?|program|announcement|invitation|agenda)\b|\s*[:：])"
+                r"|^(?:学术|學術|专题|專題)?研[讨討][会會](?:$|通知|邀请|議程|议程|[:：])", heading):
+        return True
+    english = re.match(r"^(?:[a-z-]+ ){1,5}seminar(?=$|\s*[:–—-]|\s+(?:on|series|agenda|speaker|venue|keynote|presenter|registration|invitation)\b)", heading)
+    chinese = re.match(r"^[\u4e00-\u9fff]{1,14}研[讨討][会會](?=$|[：:丨｜·—]|\s*(?:主讲|讲者|议程|通知|邀请|报告人|报名))", heading)
+    return bool((english or chinese) and re.search(
+        r"\b(?:speaker|venue|keynote|agenda|presenter|registration)\b|主讲|讲者|议程|举办地点|报告人|报名", text[:650], re.I))
 
 
 def suggest_filename(path: Path, content: ExtractedContent, subject: str | None, separator: str = "_") -> str | None:
     if not _low_information_name(path.stem):
         return None
+    body = (content.text.strip() or content.summary)[:4000]
+    evidence = f"{path.stem} {body}".casefold()
+    han = len(re.findall(r"[\u3400-\u9fff]", body))
+    english = len(re.findall(r"[a-z]+", body, re.I)) > han // 2
     if "敏感凭证值已隐藏" in content.signals:
-        return f"敏感账号凭证_请勿分享{path.suffix}"
-    evidence = f"{path.stem} {content.summary} {content.text[:4000]}".lower()
+        label = "Sensitive Credentials_Do Not Share" if english else "敏感账号凭证_请勿分享"
+        return label + path.suffix
     parts: list[str] = []
-    if subject:
-        parts.append("AP物理C" if subject == "物理" and "ap physics c" in evidence else subject)
+    seminar = _seminar_heading(body)
+    if seminar:
+        parts.append("Seminar" if english else "研讨会")
+    elif subject:
+        course = _ENGLISH_SUBJECTS.get(subject, subject) if english else subject
+        if subject == "物理" and ("ap physics c" in evidence or "ap物理c" in evidence):
+            course = "AP Physics C" if english else "AP物理C"
+        parts.append(course)
         if subject == "物理":
-            if any(term in evidence for term in ("mechanics", "mech-", "力学")): parts.append("力学")
-            elif any(term in evidence for term in ("electric", "gauss", "电磁")): parts.append("电磁学")
+            if any(term in evidence for term in ("mechanics", "mech-", "力学")):
+                parts.append("Mechanics" if english else "力学")
+            elif any(term in evidence for term in ("electric", "gauss", "电磁")):
+                parts.append("Electromagnetism" if english else "电磁学")
         match = re.search(r"(?:\bhw|homework|作业)[ #_-]*(\d{1,3})", evidence)
-        if match: parts.append(f"作业{match.group(1)}")
-        elif "homework" in evidence or "作业" in evidence: parts.append("作业")
-        elif "textbook" in evidence or "教材" in evidence: parts.append("教材")
-        else: parts.append("学习资料")
+        if match:
+            parts.append(f"Homework {match.group(1)}" if english else f"作业{match.group(1)}")
+        elif "homework" in evidence or "作业" in evidence:
+            parts.append("Homework" if english else "作业")
+        elif any(term in evidence for term in ("textbook", "chapter", "教材")):
+            parts.append("Textbook" if english else "教材")
+        elif "lecture" in evidence or "讲义" in evidence:
+            parts.append("Lecture Notes" if english else "讲义")
+        else:
+            parts.append("Study Materials" if english else "学习资料")
     else:
         descriptors = [
-            ("发票", ["invoice", "amount due", "tax", "发票", "税额", "价税合计"], 2),
-            ("收据", ["receipt", "paid", "total", "purchase", "收据", "已付", "小票"], 2),
-            ("会议记录", ["meeting minutes", "attendees", "agenda", "action items", "会议纪要", "参会人", "待办"], 2),
-            ("面试记录", ["interview", "candidate", "hiring", "resume", "面试", "候选人", "简历"], 2),
-            ("合同", ["agreement", "contract", "parties", "signature", "合同", "协议", "签署"], 3),
-            ("行程单", ["itinerary", "flight", "hotel", "booking", "行程", "航班", "酒店", "预订"], 3),
+            ("发票", "Invoice", ["invoice", "invoice number", "amount due", "tax", "发票", "税额", "价税合计"], 2),
+            ("收据", "Receipt", ["receipt", "paid", "total", "purchase", "收据", "已付", "小票"], 2),
+            ("会议记录", "Meeting Minutes", ["meeting minutes", "attendees", "agenda", "action items", "会议纪要", "参会人", "待办"], 2),
+            ("面试记录", "Interview Notes", ["interview", "candidate", "hiring", "resume", "面试", "候选人", "简历"], 2),
+            ("合同", "Contract", ["agreement", "contract", "parties", "signature", "terms", "合同", "协议", "签署"], 3),
+            ("行程单", "Itinerary", ["itinerary", "flight", "hotel", "booking", "行程", "航班", "酒店", "预订"], 3),
+            ("医疗报告", "Medical Report", ["diagnosis", "patient", "hospital", "prescription", "诊断", "患者", "医院", "处方"], 3),
         ]
-        ranked = sorted(((name, sum(term in evidence for term in terms), minimum) for name, terms, minimum in descriptors), key=lambda x: x[1], reverse=True)
-        if not ranked or ranked[0][1] < ranked[0][2] or (len(ranked) > 1 and ranked[0][1] == ranked[1][1]):
+        ranked = sorted(((en if english else zh, sum(term in evidence for term in terms), minimum)
+                         for zh, en, terms, minimum in descriptors), key=lambda x: x[1], reverse=True)
+        if ranked[0][1] < ranked[0][2] or ranked[0][1] == ranked[1][1]:
             return None
         parts.append(ranked[0][0])
-        date = re.search(r"\b(20\d{2})[-/.](\d{1,2})[-/.](\d{1,2})\b", evidence)
-        if date: parts.append(f"{date.group(1)}-{int(date.group(2)):02d}-{int(date.group(3)):02d}")
+    if seminar or not subject:
+        date = re.search(r"(?<!\d)(20\d{2})[-/.年](\d{1,2})[-/.月](\d{1,2})(?!\d)", evidence)
+        if date:
+            parts.append(f"{date.group(1)}-{int(date.group(2)):02d}-{int(date.group(3)):02d}")
     base = re.sub(r"[\\/:\x00-\x1f]", "_", separator.join(parts)).strip(" .")[:90]
     proposed = base + path.suffix
     return None if proposed.casefold() == path.name.casefold() else proposed
@@ -517,6 +565,104 @@ def document_relationship(
     return DocumentRelationship(min(.90, score), ranked[:8], None, ["content terms", "file-level cosine similarity"])
 
 
+def _project_label(value: str) -> str:
+    words = re.sub(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", " ", value)
+    return re.sub(r"[\W_]+", " ", words.casefold()).strip()
+
+
+def _research_deliverable(path: Path, content: ExtractedContent) -> bool:
+    # Use document evidence, never extraction metadata or a generic “Final” name.
+    title = _project_label(path.stem)
+    opening = content.text[:900].casefold()
+    defense = r"\b(?:(?:research|thesis|project|dissertation) defen[cs]e|thesis submission)\b|(?:研究|论文|项目|课题)答辩"
+    classroom = r"\b(?:lesson|worksheet|homework|problem set|practice problems|exam|examination|lecture notes|training|(?:problem|question) \d+)\b|(?:课件|教案|讲义|试卷|习题|例题|真题|练习|培训|备考|课程标准)"
+    if re.search(classroom, title):
+        return False
+    if re.search(defense, title):
+        return True
+    if re.search(classroom, opening) and re.search(r"\b(?:ap|ib|igcse|course)\b|课堂|课程", title):
+        return False
+    if re.search(defense, opening):
+        return True
+    award = r"\b(?:award|prize|competition|contest|conference)\b|(?:科研奖|研究奖|竞赛|大奖|奖项|参赛|申报)"
+    delivery = r"\b(?:beamer|defen[cs]e|manuscript|submission|presentation)\b|(?:答辩|参赛论文|投稿|研究汇报)"
+    if not re.search(award, title) or re.search(classroom, opening):
+        return False
+    if re.search(delivery, title):
+        return True
+    # A competition “paper” may simply be an exam. The ambiguous format
+    # needs independent research evidence before it supersedes coursework.
+    return bool(re.search(r"\bpaper\b|论文", title) and re.search(
+        r"\b(?:research|abstract|our contribution|we propose)\b|研究|摘要", title + " " + opening))
+
+
+def _research_destination(path: Path, roots: list[Path], profiles: list[FolderProfile]) -> Path | None:
+    title = _project_label(path.stem)
+    root_set = set(roots)
+    # A project may be a selected root, an indexed folder's ancestor, or an
+    # empty top-level directory which has no examples in the topic index yet.
+    folders = set(roots)
+    for profile in profiles:
+        folder = Path(profile.path)
+        if not any(folder.is_relative_to(root) for root in roots):
+            continue
+        for parent in (folder, *folder.parents):
+            if parent in folders:
+                break
+            folders.add(parent)
+    def subfolders(parent: Path) -> list[Path]:
+        try:
+            return [p for p in parent.iterdir() if not p.name.startswith(".") and p.is_dir()]
+        except OSError:
+            return []
+
+    groups = {"projects", "research projects", "competitions", "awards", "研究项目", "科研项目", "竞赛项目", "竞赛"}
+    for root in roots:
+        for folder in subfolders(root):
+            folders.add(folder)
+            if _project_label(folder.name) in groups and folder.resolve().is_relative_to(root):
+                folders.update(subfolders(folder))
+    candidates: dict[Path, bool] = {}
+    qualifiers = r"\b(?:award|prize|competition|contest|submission|project|research|final|beamer|slides|presentations?|defen[cs]e|papers?|archive|materials|files|documents|work|team|ap|ib|20\d\d)\b|(?:研究项目|科研项目|竞赛项目|竞赛|研究奖|科研奖|奖项|项目|研究|申报|参赛|答辩|论文|归档|资料|材料|文件|课程|学习)"
+    academic = {label for subject, (aliases, topics) in SUBJECTS.items() for label in (subject, *aliases, *topics)}
+    def identity_of(value: str) -> str:
+        return " ".join(re.sub(qualifiers, " ", value).split())
+
+    def in_title(identity: str) -> bool:
+        return bool(identity and re.search(r"(?<![a-z0-9])" + re.escape(identity) + r"(?![a-z0-9])", title))
+
+    def compatible(folder: Path) -> bool:
+        for parent in (folder, *folder.parents):
+            if _protected_anchor(parent.name) and _project_label(parent.name) not in groups:
+                anchor = identity_of(_project_label(parent.name))
+                if anchor and not in_title(anchor):
+                    return False
+            if parent in root_set:
+                return True
+        return False
+
+    for folder in folders:
+        label = _project_label(folder.name)
+        identity = identity_of(label)
+        if len(identity) < 2 or identity.isnumeric() or identity in academic or identity in STOP_WORDS or label in groups:
+            continue
+        if not in_title(identity):
+            continue
+        if not folder.is_dir():
+            continue
+        try:
+            actual = folder.resolve()
+        except (OSError, RuntimeError):
+            continue
+        if _project_label(actual.name) == label and compatible(actual):
+            # A complete folder name in the filename outranks matching a
+            # shortened project name; unresolved ties require user review.
+            candidates[actual] = in_title(label)
+    exact = [folder for folder, literal in candidates.items() if literal]
+    winners = exact or list(candidates)
+    return winners[0] if len(winners) == 1 else None
+
+
 def specific_project_topic(path: Path, content: ExtractedContent) -> str | None:
     if _geography_course_name(path.stem):
         return None
@@ -553,7 +699,7 @@ def strong_content_intent(content: ExtractedContent) -> tuple[str, float] | None
         return "敏感资料", .99
     evidence = f"{content.summary} {content.text[:8000]}".casefold()
     descriptors = [
-        ("合同与法律", ["agreement", "contract", "parties", "signature", "legal terms", "合同", "协议", "签署", "当事人"], 3),
+        ("合同与法律", ["agreement", "contract", "parties", "signature", "terms", "legal terms", "合同", "协议", "签署", "当事人"], 3),
         ("医疗", ["diagnosis", "patient", "hospital", "prescription", "medical record", "诊断", "患者", "医院", "处方", "病历"], 3),
         ("收据", ["receipt", "purchase", "paid", "amount", "merchant", "收据", "小票", "已付", "商户"], 3),
         ("旅行", ["itinerary", "flight", "hotel", "booking", "visa", "行程", "航班", "酒店", "预订", "签证"], 4),
@@ -705,6 +851,12 @@ def recommend_from_content(
         return suggestion_for(resolved_roots[0] / intent[0],
                               f"强内容用途识别为“{intent[0]}”，优先于普通目录相似度", intent[1])
 
+    if _research_deliverable(path, content):
+        destination = _research_destination(path, resolved_roots, profile_list)
+        if destination:
+            return Suggestion(str(path), str(destination), path.name, "研究交付件的项目名称与已有目录匹配", .91, False)
+        return Suggestion(str(path), str(path.parent), path.name, "研究交付件缺少唯一匹配的项目目录，建议保留原位", .45, False)
+
     project_topic = specific_project_topic(path, content)
     if project_topic:
         return suggestion_for(resolved_roots[0] / project_topic,
@@ -732,10 +884,15 @@ def recommend_from_content(
         query_vector = _vector(query_counter)
         scored: list[tuple[float, FolderProfile]] = []
         title_terms = set(tokens(path.stem))
+        version_only = re.fullmatch(r"(?:final|draft|final version|draft version|终稿|定稿|最终版)(?: \d+)?", _project_label(path.stem))
         for profile in profile_list:
             folder = Path(profile.path)
             if folder == path.parent or not _intent_compatible(folder, root_set, query): continue
             if profile.sampled_files < 2 or profile.coherence < 0.18: continue
+            # A version label supplies no identity. A lone term such as
+            # "distribution" cannot connect such a document to a course.
+            if version_only and len(query_counter.keys() & profile.weights.keys()) < 2:
+                continue
             semantic = _cosine(query_vector, profile.weights)
             path_terms = set(tokens(folder.name))
             overlap = len(title_terms & path_terms)

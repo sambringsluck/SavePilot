@@ -6,9 +6,10 @@ enum SelfTestError: Error {
 
 @main
 struct SavePilotSelfTest {
-    static func main() throws {
+    static func main() async throws {
         try testExistingFolderSuggestion()
         try testNewFolderSuggestion()
+        try testResearchDestinations()
         try testGeographyDestinations()
         try testStableHistoryFolderSuggestion()
         try testPersonalMemoryAndNovelThemeThreshold()
@@ -19,6 +20,7 @@ struct SavePilotSelfTest {
         try testFilenameStopWordsDoNotRoute()
         try testSystemDataExclusions()
         try testMarkdownExportNormalization()
+        try await ExtractionEvidenceSelfTest.run()
         try testEvidenceFusionAndAbstention()
         try testMemoryRejectsUnrelatedSameFormat()
         try testKeywordBoundaryMatching()
@@ -43,7 +45,7 @@ struct SavePilotSelfTest {
         try testGeneralEvidenceArbitration()
         try testFolderPathAutocomplete()
         try testDeepSeekConnectionPayload()
-        print("SavePilot self-test: 36/36 passed")
+        print("SavePilot self-test: 38/38 passed")
     }
 
     private static func testExistingFolderSuggestion() throws {
@@ -77,6 +79,33 @@ struct SavePilotSelfTest {
               clusteredSuggestion.finalDestinationFolder.deletingLastPathComponent().standardizedFileURL
                 == root.standardizedFileURL
         else { throw SelfTestError.failed("new folder threshold") }
+    }
+
+    private static func testResearchDestinations() throws {
+        let root = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let source = root.appendingPathComponent("BirchAwardFinalBeamer.pdf")
+        let content = ExtractedContent(text: "Credit in repeated games. Probability and distribution.", kind: "PDF", summary: "")
+        let engine = SuggestionEngine()
+        func suggest() -> String {
+            engine.suggest(for: source, content: content, roots: [root], allowCreatingFolder: true).finalDestinationFolder.path
+        }
+        let project = root.appendingPathComponent("Birch Award", isDirectory: true)
+        for label in ["Holly Award", "AP Statistics", "Team"] {
+            try FileManager.default.createDirectory(at: root.appendingPathComponent(label), withIntermediateDirectories: true)
+        }
+        guard suggest() == root.path else { throw SelfTestError.failed("unrelated contest or course") }
+        try FileManager.default.createDirectory(at: project, withIntermediateDirectories: true)
+        guard suggest() == project.path else { throw SelfTestError.failed("empty named research project") }
+        let duplicate = root.appendingPathComponent("Projects/Birch Award", isDirectory: true)
+        try FileManager.default.createDirectory(at: duplicate, withIntermediateDirectories: true)
+        guard suggest() == root.path else { throw SelfTestError.failed("ambiguous project identity") }
+        let controls = ["AP Statistics Lecture.pdf", "Mathematics Competition Paper.pdf", "Final.pdf"]
+        for title in controls {
+            guard ResearchSubmission(source: root.appendingPathComponent(title), text: "Problem 1. Find the distribution.") == nil else {
+                throw SelfTestError.failed("course or neutral document acquired a project identity")
+            }
+        }
     }
 
     private static func testGeographyDestinations() throws {
@@ -203,6 +232,64 @@ struct SavePilotSelfTest {
         let second = memory.observeNovelTheme(source: root.appendingPathComponent("trip-2.pdf"), content: content, topic: "旅行")
         let third = memory.observeNovelTheme(source: root.appendingPathComponent("trip-3.pdf"), content: content, topic: "旅行")
         guard !first, !second, third else { throw SelfTestError.failed("novel theme threshold") }
+        try testLearnedProjectPurpose(root: root)
+    }
+
+    private static func testLearnedProjectPurpose(root: URL) throws {
+        let suite = "SavePilotMemoryTest.\(UUID().uuidString)"
+        guard let defaults = UserDefaults(suiteName: suite) else { throw SelfTestError.failed("isolated project history") }
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let folder = root.appendingPathComponent("Portfolio B", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let summary = "We examine probability and distribution for tree canopy coverage along the estuary."
+        let footer = "\n技术信号：32页、PDF、代表页分层抽样:18页"
+        let expected = "Kestrel Prize Research Defense"
+        func query(_ store: LearningStore, _ name: String, _ body: String) -> LearningStore.Recommendation? {
+            store.recommendation(for: root.appendingPathComponent(name),
+                                 content: ExtractedContent(text: body, kind: "PDF", summary: body), roots: [root])
+        }
+        let controls = [
+            ("Final.pdf", "The final file is here for the team."),
+            ("Statistics worksheet.pdf", "Practice probability and distribution. Compare the variance and solve question 1."),
+            ("Wetland biology lecture.pdf", "Tree canopy coverage along the estuary changes as salinity rises. Review ecology."),
+            ("Harbor Prize Research Defense v1.pdf", summary)
+        ]
+        for count in [1, 3] {
+            // An unmodified .15 store wrote these keys, raw whitespace-normalized excerpts + footer, and tokens.
+            let legacyText = summary + footer
+            let raw = Array(Set((expected + " v1 " + legacyText).lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init)))
+            let events = (1...count).map { version in
+                LearningStore.TrainingEvent(id: UUID(), fileName: "\(expected) v\(version).pdf", fileExtension: "pdf",
+                    summary: legacyText, terms: raw, destinationPath: folder.path, outcome: "approved",
+                    createdAt: Date(timeIntervalSince1970: Double(version)), proposedFileName: nil, approvedFileName: nil)
+            }
+            let rule = LearningStore.Rule(fileExtension: "pdf", terms: raw, destinationPath: folder.path,
+                                          approvals: count, updatedAt: .now)
+            let history = try JSONEncoder().encode(events)
+            defaults.set(history, forKey: "personalTrainingEvents.v1")
+            defaults.set(try JSONEncoder().encode([rule]), forKey: "learningRules.v2")
+            let store = LearningStore(defaults: defaults)
+            guard let learned = query(store, "\(expected) v4.pdf", "Our updated measurements are ready."),
+                  learned.matchesResearchProject, learned.destination.path == folder.path,
+                  learned.approvals == count,
+                  controls.allSatisfy({ query(store, $0.0, $0.1) == nil }),
+                  defaults.data(forKey: "personalTrainingEvents.v1") == history
+            else { throw SelfTestError.failed("upgraded project memory must keep purpose and project identity") }
+
+            store.record(source: root.appendingPathComponent("inventory-ledger.pdf"),
+                         summary: "supplier inventory ledger and warehouse stock levels", destination: folder)
+            guard query(store, "warehouse-ledger.pdf", "warehouse inventory ledger")?.destination.path == folder.path,
+                  query(store, "Final.pdf", "The final file is here") == nil else {
+                throw SelfTestError.failed("a destination can retain independent purposes")
+            }
+        }
+        defaults.removeObject(forKey: "personalTrainingEvents.v1")
+        let broadRule = LearningStore.Rule(fileExtension: "pdf", terms: ["final", "the", "and", "pdf", "32页", "page12", "kestrel"],
+                                          destinationPath: folder.path, approvals: 3, updatedAt: .now)
+        defaults.set(try JSONEncoder().encode([broadRule]), forKey: "learningRules.v2")
+        guard query(LearningStore(defaults: defaults), "Final.pdf", "the PDF and page12 32页") == nil else {
+            throw SelfTestError.failed("legacy rule-only formatting or function words are not memory evidence")
+        }
     }
 
     private static func testFolderThemeAudit() throws {
@@ -930,7 +1017,7 @@ struct SavePilotSelfTest {
         guard let academic = AcademicSubjectClassifier.classify(source: source, content: content),
               academic.folderName == "物理",
               let naming = FileNameSuggester.suggest(source: source, content: content, academic: academic),
-              naming.fileName == "AP物理C_力学_作业3.pdf"
+              naming.fileName == "AP Physics C_Mechanics_Homework 3.pdf"
         else { throw SelfTestError.failed("content-aware filename suggestion") }
         let record = try FileMover.move(source, to: root, preferredFileName: naming.fileName)
         guard URL(fileURLWithPath: record.destinationPath).lastPathComponent == naming.fileName else {
@@ -941,6 +1028,33 @@ struct SavePilotSelfTest {
             throw SelfTestError.failed("rename undo")
         }
 
+        let cases: [(String, String, String?)] = [
+            ("scan001.PDF", "Robotics Seminar: Speaker A. Venue: Lecture Hall. 2026-11-05.", "Seminar_2026-11-05.PDF"),
+            ("未命名", "数学研讨会通知。主讲人将介绍最新的研究，议程见附件。", "研讨会"),
+            ("未命名.pdf", "城市水文研讨会 主讲人介绍，随后交流。议程包括报告和提问。", "研讨会.pdf"),
+            ("download.pdf", "Graduate Seminar Speaker: Dr. Rowan. Agenda: discussion of water quality.", "Seminar.pdf"),
+            ("document2.pdf", "Seminar on Marine Ecology", "Seminar.pdf"),
+            ("doc5.pdf", "Welcome to the annual review. We attended a seminar on Friday.", nil),
+            ("scan4.pdf", "Statistics lecture notes. Today's sampling and regression problem cites a seminar by the speaker.", "Statistics_Lecture Notes.pdf"),
+            ("scan6.pdf", "Receipt: registration fee paid for a seminar. Total due $40.", "Receipt.pdf"),
+            ("file3.txt", "Meeting minutes: The team is considering seminar venues. Agenda: next actions.", "Meeting Minutes.txt"),
+            ("文件3.txt", "会议纪要：本周讨论研讨会场地。参会人将核对待办事项。", "会议记录.txt"),
+            ("scan.pdf", "发票号码和税额已核对。价税合计人民币四十元。", "发票.pdf"),
+            ("hw3.pdf", "AP物理C 力学作业3。请说明动量守恒原理。", "AP物理C_力学_作业3.pdf"),
+            ("DNA.pdf", "Seminar on heredity. Speaker: visiting fellow.", nil),
+            ("春分.pdf", "本次研讨会的主讲人将介绍节气。", nil),
+            ("Workshop schedule for the spring research series.pdf", "Seminar on marine ecology", nil)
+        ]
+        for (original, body, expected) in cases {
+            let item = root.appendingPathComponent(original)
+            let sample = ExtractedContent(text: body, kind: "text", summary: "")
+            let subject = AcademicSubjectClassifier.classify(source: item, content: sample)
+            let proposed = FileNameSuggester.suggest(source: item, content: sample, academic: subject)?.fileName
+            guard proposed == expected else {
+                throw SelfTestError.failed("document-language filename: " + original + " -> " + (proposed ?? "nil"))
+            }
+        }
+
         let scan = root.appendingPathComponent("scan001.pdf")
         let invoice = ExtractedContent(
             text: "Invoice number A-102. Amount due and tax. Date 2026-10-16.",
@@ -949,7 +1063,7 @@ struct SavePilotSelfTest {
         )
         guard FileNameSuggester.suggest(
             source: scan, content: invoice, academic: nil
-        )?.fileName == "发票_2026-10-16.pdf" else {
+        )?.fileName == "Invoice_2026-10-16.pdf" else {
             throw SelfTestError.failed("non-academic filename suggestion")
         }
     }

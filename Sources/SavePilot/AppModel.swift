@@ -66,6 +66,7 @@ final class AppModel: ObservableObject {
     private let reviewedFiles = ReviewedFileStore()
     private var contentRevisions: [String: ContentRevision] = [:]
 
+    private var reviewExtractionSignals: [UUID: [String]] = [:]
     private var publishedRevisions: [UUID: ContentRevision] = [:]
 
     private var hasStartedInitialAnalysis = false
@@ -487,9 +488,19 @@ final class AppModel: ObservableObject {
         return true
     }
 
+    func extractionSignals(for suggestion: FileSuggestion) -> [String] {
+        reviewExtractionSignals[suggestion.id] ?? []
+    }
+
+    private func appendReview(_ suggestion: FileSuggestion, signals: [String]) {
+        reviewExtractionSignals[suggestion.id] = signals
+        suggestions.append(suggestion)
+    }
+
     private func removeSuggestion(_ suggestion: FileSuggestion) {
         suggestions.removeAll { $0.id == suggestion.id }
         publishedRevisions[suggestion.id] = nil
+        reviewExtractionSignals[suggestion.id] = nil
         relationshipGraph.discard(from: suggestion.source)
     }
 
@@ -577,6 +588,14 @@ final class AppModel: ObservableObject {
         }
     }
 
+    func sourceForSharing(_ suggestion: FileSuggestion, asSeen displayedRevision: ContentRevision?) -> URL? {
+        guard suggestions.contains(where: { $0.id == suggestion.id && $0.source == suggestion.source }),
+              let expected = publishedRevisions[suggestion.id] ?? displayedRevision,
+              ContentRevision(suggestion.source) == expected,
+              FileManager.default.isReadableFile(atPath: suggestion.source.path) else { return nil }
+        return suggestion.source
+    }
+
     func reveal(_ url: URL) {
         NSWorkspace.shared.activateFileViewerSelecting([url])
     }
@@ -647,26 +666,25 @@ final class AppModel: ObservableObject {
             for: url, content: content, profile: userProfile
         )
         let contentIntent = suggestionEngine.strongContentIntent(for: url, content: content)
-        let directProjectTopic = DocumentRelationshipEngine.specificTopicName(
-            for: url, content: content
-        )
+        let isResearchSubmission = contentIntent == nil && ResearchSubmission(source: url, text: content.text) != nil
         let topic = await Task.detached(priority: .userInitiated) {
             suggestionEngine.topicName(for: url, content: content, profile: userProfile)
         }.value
         let retrievedMemory = learningStore.recommendation(for: url, content: content, roots: roots)
-        let learned = retrievedMemory.flatMap {
-            suggestionEngine.acceptsPersonalMemory(
-                $0, academicMatch: academicTopic, contentIntent: contentIntent
-            ) ? $0 : nil
+        let learned = retrievedMemory.flatMap { memory -> LearningStore.Recommendation? in
+            if isResearchSubmission { return memory.matchesResearchProject ? memory : nil }
+            return suggestionEngine.acceptsPersonalMemory(
+                memory, academicMatch: academicTopic, contentIntent: contentIntent
+            ) ? memory : nil
         }
         let profiles = folderKnowledgeProfiles
-        var knowledgeCandidate = learned == nil ? await Task.detached(priority: .userInitiated) {
+        var knowledgeCandidate = learned == nil && !isResearchSubmission ? await Task.detached(priority: .userInitiated) {
             FolderKnowledgeIndex.recommend(source: url, content: content, profiles: profiles)
         }.value : nil
         let clearLocal = aiBackend == .automatic && OllamaRecommender.canSkipModelReview(knowledgeCandidate)
         var embeddingShortlist: [FolderKnowledgeProfile] = []
         var rejectedModelPaths: Set<String> = []
-        if learned == nil, !clearLocal,
+        if !isResearchSubmission, learned == nil, !clearLocal,
            aiBackend == .ollama || aiBackend == .automatic {
             embeddingStatus = "Ollama embedding 正在检索最相关的本地目录…"
             if let shortlist = await OllamaEmbeddingRetriever.shared.shortlist(
@@ -729,7 +747,7 @@ final class AppModel: ObservableObject {
                 matchesCategoryNamed: strongTitleCategory
             ) ? candidate : nil
         }
-        let novelThemeReady = learned == nil
+        let novelThemeReady = learned == nil && !isResearchSubmission
             ? learningStore.observeNovelTheme(source: url, content: content, topic: topic)
             : false
         // New folders are restricted to reusable, bounded topic categories.
@@ -785,70 +803,74 @@ final class AppModel: ObservableObject {
                 detectedAt: fallback.detectedAt
             )
         }
-        let refined = await refineSuggestion(
-            source: url,
-            content: content,
-            roots: roots,
-            fallback: fallback,
-            skipModelRefinement: learned != nil || knowledge != nil || !embeddingShortlist.isEmpty
-        )
-        var suggestion = sanitizeFolderCreation(
-            refined,
-            fallback: fallback,
-            allowCreatingFolder: allowCreatingFolder
-        )
-        if let group = DocumentRelationshipEngine.namedRecommendation(
-            for: url,
-            content: content,
-            corpus: recentContentByPath
-        ), let root = roots.first?.standardizedFileURL {
-            let target = root.appendingPathComponent(group.topicName, isDirectory: true)
-            let exists = FileManager.default.fileExists(atPath: target.path)
-            suggestion = FileSuggestion(
-                id: suggestion.id,
-                source: suggestion.source,
-                destinationFolder: exists ? target : root,
-                proposedFolderName: exists ? "" : group.topicName,
-                reason: "文件关系图（发布前校验）：与“\(group.peerNames.joined(separator: "、"))”具有同一结构化主题，直接归入“\(group.topicName)”，不发布较弱的目录近似结果。",
-                summary: suggestion.summary,
-                confidence: max(0.86, group.score),
-                createsFolder: !exists,
-                detectedAt: suggestion.detectedAt,
-                proposedFileName: suggestion.proposedFileName
+        var suggestion = fallback
+        if !isResearchSubmission {
+            let refined = await refineSuggestion(
+                source: url,
+                content: content,
+                roots: roots,
+                fallback: fallback,
+                skipModelRefinement: learned != nil || knowledge != nil || !embeddingShortlist.isEmpty
             )
-        }
-        suggestion = sanitizeHierarchyConflict(
-            suggestion,
-            source: url,
-            content: content,
-            roots: roots,
-            profiles: profiles
-        )
-        suggestion = enforceAcademicBoundary(
-            suggestion,
-            academicTopic: academicTopic,
-            fallback: contentFallback
-        )
-        suggestion = enforceContentIntentBoundary(
-            suggestion,
-            contentIntent: contentIntent,
-            fallback: contentFallback
-        )
-        if let directProjectTopic, let root = roots.first?.standardizedFileURL {
-            let target = root.appendingPathComponent(directProjectTopic, isDirectory: true)
-            let exists = FileManager.default.fileExists(atPath: target.path)
-            suggestion = FileSuggestion(
-                id: suggestion.id,
-                source: suggestion.source,
-                destinationFolder: exists ? target : root,
-                proposedFolderName: exists ? "" : directProjectTopic,
-                reason: "专属项目识别：文件名中的项目标识与正文主题共同指向“\(directProjectTopic)”，优先于宽泛学科和目录近似结果。",
-                summary: suggestion.summary,
-                confidence: max(0.92, suggestion.confidence),
-                createsFolder: !exists,
-                detectedAt: suggestion.detectedAt,
-                proposedFileName: suggestion.proposedFileName
+            suggestion = sanitizeFolderCreation(
+                refined,
+                fallback: fallback,
+                allowCreatingFolder: allowCreatingFolder
             )
+            if let group = DocumentRelationshipEngine.namedRecommendation(
+                for: url,
+                content: content,
+                corpus: recentContentByPath
+            ), let root = roots.first?.standardizedFileURL {
+                let target = root.appendingPathComponent(group.topicName, isDirectory: true)
+                let exists = FileManager.default.fileExists(atPath: target.path)
+                suggestion = FileSuggestion(
+                    id: suggestion.id,
+                    source: suggestion.source,
+                    destinationFolder: exists ? target : root,
+                    proposedFolderName: exists ? "" : group.topicName,
+                    reason: "文件关系图（发布前校验）：与“\(group.peerNames.joined(separator: "、"))”具有同一结构化主题，直接归入“\(group.topicName)”，不发布较弱的目录近似结果。",
+                    summary: suggestion.summary,
+                    confidence: max(0.86, group.score),
+                    createsFolder: !exists,
+                    detectedAt: suggestion.detectedAt,
+                    proposedFileName: suggestion.proposedFileName
+                )
+            }
+            suggestion = sanitizeHierarchyConflict(
+                suggestion,
+                source: url,
+                content: content,
+                roots: roots,
+                profiles: profiles
+            )
+            suggestion = enforceAcademicBoundary(
+                suggestion,
+                academicTopic: academicTopic,
+                fallback: contentFallback
+            )
+            suggestion = enforceContentIntentBoundary(
+                suggestion,
+                contentIntent: contentIntent,
+                fallback: contentFallback
+            )
+            if let directProjectTopic = DocumentRelationshipEngine.specificTopicName(for: url, content: content),
+               let root = roots.first?.standardizedFileURL {
+                let target = root.appendingPathComponent(directProjectTopic, isDirectory: true)
+                let exists = FileManager.default.fileExists(atPath: target.path)
+                suggestion = FileSuggestion(
+                    id: suggestion.id,
+                    source: suggestion.source,
+                    destinationFolder: exists ? target : root,
+                    proposedFolderName: exists ? "" : directProjectTopic,
+                    reason: "专属项目识别：文件名中的项目标识与正文主题共同指向“\(directProjectTopic)”，优先于宽泛学科和目录近似结果。",
+                    summary: suggestion.summary,
+                    confidence: max(0.92, suggestion.confidence),
+                    createsFolder: !exists,
+                    detectedAt: suggestion.detectedAt,
+                    proposedFileName: suggestion.proposedFileName
+                )
+            }
         }
         if let fileName = FileNameSuggester.suggest(
             source: url,
@@ -880,7 +902,7 @@ final class AppModel: ObservableObject {
         userProfileSummary = userProfileStore.snapshot.summary
         suggestion = enforceAcademicBoundary(suggestion, academicTopic: academicTopic, fallback: contentFallback)
         suggestion = enforceContentIntentBoundary(suggestion, contentIntent: contentIntent, fallback: contentFallback)
-        suggestions.append(suggestion)
+        appendReview(suggestion, signals: content.signals)
         publishedRevisions[suggestion.id] = revision
         publishConsensus(roots: roots, includeSeries: true)
         let emittedSuggestion = suggestions.first(where: { $0.source == url }) ?? suggestion
@@ -917,6 +939,8 @@ final class AppModel: ObservableObject {
                 else { return prior }
             // A peer arriving later can rewrite any earlier row. Validate the
             // proposed destination against that row's own document evidence.
+            // A series can share methods or a file format without belonging to the same project.
+            if ResearchSubmission(source: prior.source, text: content.text) != nil { return prior }
             let topic = engine.specificTopicMatch(for: prior.source, content: content, profile: profile)
             let intent = engine.strongContentIntent(for: prior.source, content: content)
             let subjectChecked = enforceAcademicBoundary(candidate, academicTopic: topic, fallback: prior)
@@ -1070,18 +1094,18 @@ final class AppModel: ObservableObject {
               !suggestions.contains(where: { $0.source.standardizedFileURL == child })
         else { return plannedFolder }
         let profile = profiles.first { $0.path == conflict.childPath }
-        suggestions.append(FileSuggestion(
+        appendReview(FileSuggestion(
             id: UUID(),
             source: child,
             destinationFolder: plan.destinationContainer,
             proposedFolderName: "",
             reason: "目录关系建议：该子文件夹的多数内容属于“\(conflict.childSubject)”，与上级“\(URL(fileURLWithPath: conflict.parentPath).lastPathComponent)”的“\(conflict.parentSubject)”用途冲突。建议将整个文件夹迁出；这是一条独立建议，可单独确认。",
-            summary: "抽样 \(profile?.sampledFiles ?? 0) 个文件；主题一致度 \(Int((profile?.coherence ?? 0) * 100))%。",
+            summary: "此文件夹的主要内容属于“\(conflict.childSubject)”。",
             confidence: conflict.confidence,
             createsFolder: false,
             detectedAt: Date(),
             proposedFileName: plan.finalFolderName
-        ))
+        ), signals: ["抽样 \(profile?.sampledFiles ?? 0) 个文件", "主题一致度 \(Int((profile?.coherence ?? 0) * 100))%"])
         return plannedFolder
     }
 
@@ -1241,7 +1265,7 @@ final class AppModel: ObservableObject {
                     detectedAt: Date()
                 )
                 if !suggestions.contains(where: { $0.source.standardizedFileURL == suggestion.source.standardizedFileURL }) {
-                    suggestions.append(suggestion)
+                    appendReview(suggestion, signals: outlier.document.content.signals)
                     added += 1
                 }
                 continue
@@ -1264,7 +1288,7 @@ final class AppModel: ObservableObject {
                     detectedAt: Date()
                 )
                 if !suggestions.contains(where: { $0.source.standardizedFileURL == suggestion.source.standardizedFileURL }) {
-                    suggestions.append(suggestion)
+                    appendReview(suggestion, signals: outlier.document.content.signals)
                     added += 1
                 }
                 continue
@@ -1291,7 +1315,7 @@ final class AppModel: ObservableObject {
                     detectedAt: Date()
                 )
                 if !suggestions.contains(where: { $0.source.standardizedFileURL == suggestion.source.standardizedFileURL }) {
-                    suggestions.append(suggestion)
+                    appendReview(suggestion, signals: outlier.document.content.signals)
                     added += 1
                 }
                 continue
@@ -1335,7 +1359,7 @@ final class AppModel: ObservableObject {
                 detectedAt: fallback.detectedAt
             )
             if !suggestions.contains(where: { $0.source.standardizedFileURL == suggestion.source.standardizedFileURL }) {
-                suggestions.append(suggestion)
+                appendReview(suggestion, signals: outlier.document.content.signals)
                 added += 1
             }
         }

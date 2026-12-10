@@ -25,6 +25,6 @@ swiftc \
   Sources/SavePilot/FolderMonitor.swift \
   Sources/SavePilot/UpdateChecker.swift \
   Sources/SavePilot/DeepSeekRecommender.swift \
-  Scripts/self-test.swift \
+  Scripts/extraction-evidence-self-test.swift Scripts/self-test.swift \
   -o "$test_binary"
 "$test_binary"

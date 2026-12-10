@@ -88,7 +88,11 @@ enum ContentExtractor {
             if !result.labels.isEmpty { textParts.append("视觉标签: " + result.labels.joined(separator: ", ")) }
             if !result.barcodes.isEmpty { textParts.append("条码内容: " + result.barcodes.joined(separator: ", ")) }
             signals.append(contentsOf: ["Vision OCR", "图像分类"])
-            if result.faceCount > 0 { signals.append("检测到人脸:\(result.faceCount)") }
+            if result.faceCount > 0 {
+                let observation = "检测到人脸:\(result.faceCount)"
+                textParts.append(observation)
+                signals.append(observation)
+            }
             if !result.barcodes.isEmpty { signals.append("条码/二维码:\(result.barcodes.count)") }
             metadata.merge(result.metadata) { current, _ in current }
             kind = "图片 / Vision"
@@ -110,8 +114,8 @@ enum ContentExtractor {
 
         if textParts.joined().count < 80,
            let preview = await AdvancedExtractors.analyzeQuickLookPreview(at: url) {
-            if !preview.text.isEmpty { textParts.append("Quick Look OCR: " + preview.text) }
-            if !preview.labels.isEmpty { textParts.append("Quick Look视觉标签: " + preview.labels.joined(separator: ", ")) }
+            if !preview.text.isEmpty { textParts.append(preview.text) }
+            if !preview.labels.isEmpty { textParts.append("视觉标签: " + preview.labels.joined(separator: ", ")) }
             signals.append("Quick Look预览分析")
         }
 
@@ -145,17 +149,17 @@ enum ContentExtractor {
         let safeSignals = sanitized.detected
             ? Array(Set(signals + ["敏感凭证值已隐藏"])).sorted()
             : signals
+        // Routing, learning and naming read this excerpt. Extraction diagnostics travel in signals.
         let summaryBase: String
         if sanitized.detected {
             summaryBase = "检测到敏感账号凭证或会话令牌；具体值已自动隐藏。请勿分享，并考虑撤销相关会话。"
         } else {
             summaryBase = bounded.isEmpty ? "未提取到可读内容，已使用格式和元数据判断" : String(bounded.prefix(260))
         }
-        let signalSummary = safeSignals.isEmpty ? "" : "\n技术信号：" + safeSignals.joined(separator: "、")
         return ExtractedContent(
             text: bounded,
             kind: kind,
-            summary: summaryBase + signalSummary,
+            summary: summaryBase,
             signals: safeSignals,
             entities: insights.entities,
             metadata: enrichedMetadata
@@ -186,7 +190,7 @@ enum ContentExtractor {
             let end = value.index(start, offsetBy: min(length, value.distance(from: start, to: value.endIndex)))
             return String(value[start..<end])
         }
-        return parts.joined(separator: "\n\n[分层抽样片段]\n\n")
+        return parts.joined(separator: "\n\n")
     }
 
     private static func spotlightText(_ url: URL) -> String? {

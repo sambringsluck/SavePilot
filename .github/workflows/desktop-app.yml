@@ -60,6 +60,17 @@ jobs:
       - name: Build installers
         working-directory: CrossPlatform/Desktop
         run: npm run tauri build
+      - name: Verify the macOS app inside the disk image
+        if: runner.os == 'macOS'
+        working-directory: CrossPlatform/Desktop/src-tauri/target/release/bundle/dmg
+        shell: bash
+        run: |
+          images=(*.dmg)
+          [[ ${#images[@]} == 1 && -f "${images[0]}" ]]
+          mount_dir=$(mktemp -d)
+          hdiutil attach -nobrowse -readonly -mountpoint "$mount_dir" "${images[0]}"
+          trap 'hdiutil detach "$mount_dir"' EXIT
+          codesign --verify --deep --strict "$mount_dir/SavePilot.app"
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact }}

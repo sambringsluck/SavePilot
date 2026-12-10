@@ -14,6 +14,91 @@ struct DestinationRoot: Identifiable, Codable, Hashable {
     var url: URL { URL(fileURLWithPath: path, isDirectory: true) }
 }
 
+/// A research deliverable can use a subject's methods without belonging to a course.
+struct ResearchSubmission {
+    let identityTerms: Set<String>
+    private let title: String
+
+    init?(source: URL, text: String) {
+        let title = Self.words(source.deletingPathExtension().lastPathComponent)
+        let opening = Self.words(String(text.prefix(900)))
+        let material = ["homework", "worksheet", "lesson", "lecture", "syllabus", "practice", "problem set",
+                        "past paper", "exam", "课程标准", "模拟题", "讲义", "习题", "真题", "课件", "练习", "作业"]
+        let defense = ["research defense", "research defence", "thesis defense", "thesis defence",
+                       "project defense", "dissertation defense", "论文答辩", "研究答辩", "项目答辩", "课题答辩"]
+        guard !Self.containsAny(material, in: title) else { return nil }
+        let namedDefense = Self.containsAny(defense, in: title)
+        let courseOpening = ["worksheet", "homework", "lecture notes", "practice problems", "problem set", "course objectives",
+                             "problem 1", "question 1", "例题", "课程标准", "模拟题", "真题", "参考答案"]
+        if !namedDefense, Self.containsAny(courseOpening, in: opening) {
+            return nil
+        }
+        let event = Self.containsAny(["award", "prize", "competition", "conference", "contest", "竞赛", "参赛", "奖项", "科研奖", "大奖"], in: title)
+        let presentation = Self.containsAny(["beamer", "presentation", "slides", "poster", "manuscript", "submission",
+                                             "defense", "defence", "答辩", "参赛论文", "投稿", "研究汇报"], in: title)
+        let researchPaper = Self.containsAny(["paper", "论文"], in: title) &&
+            Self.containsAny(["abstract", "we investigate", "our study", "our findings", "摘要", "本文研究"], in: opening)
+        guard namedDefense || (event && (presentation || researchPaper)) || Self.containsAny(defense, in: opening) else {
+            return nil
+        }
+        self.title = title
+        identityTerms = Self.identity(in: title)
+    }
+
+    /// Prefer a uniquely named existing project. Equivalent names in separate folders need a user choice.
+    func matchingFolder(in folders: [URL]) -> URL? {
+        var best = 0
+        var winners = Set<URL>()
+        let titleYears = Self.years(in: title)
+        for folder in folders {
+            let label = Self.words(folder.lastPathComponent)
+            let terms = Self.identity(in: label)
+            guard !terms.isEmpty, terms.isSubset(of: identityTerms) else { continue }
+            let folderYears = Self.years(in: label)
+            if !folderYears.isEmpty && !titleYears.isEmpty && folderYears.isDisjoint(with: titleYears) { continue }
+            let score = terms.count * 2 + (Self.containsAny([label], in: title) ? 1 : 0)
+            if score > best { best = score; winners.removeAll() }
+            if score == best { winners.insert(folder.standardizedFileURL) }
+        }
+        return winners.count == 1 ? winners.first : nil
+    }
+
+    private static let generic: Set<String> = [
+        "a", "an", "and", "of", "for", "the", "with", "our", "research", "project", "work", "school", "team",
+        "award", "awards", "prize", "competition", "contest", "submission", "final", "finals", "draft",
+        "beamer", "slides", "slide", "presentation", "poster", "paper", "manuscript", "report", "thesis",
+        "defense", "defence", "dissertation", "files", "full", "archive", "documents", "materials", "pdf",
+        "science", "statistics", "statistical", "probability", "mathematics", "math", "ap", "ib", "conference",
+        "economics", "biology", "chemistry", "physics", "economy", "history", "geography"
+    ]
+    private static let qualifiers = ["参赛论文", "课题答辩", "科研奖", "大奖", "奖项", "奖", "答辩", "竞赛", "参赛",
+                                     "项目", "课题", "研究", "展示", "论文", "终稿", "决赛", "文档", "资料", "数学", "统计"]
+    private static func identity(in label: String) -> Set<String> {
+        let stripped = qualifiers.reduce(label) { $0.replacingOccurrences(of: $1, with: " ") }
+        return Set(stripped.split(separator: " ").map(String.init).filter {
+            $0.count >= 2 && $0.contains(where: \.isLetter) && !generic.contains($0)
+        })
+    }
+
+    private static func years(in label: String) -> Set<Substring> {
+        Set(label.split(separator: " ").filter { $0.count == 4 && $0.allSatisfy(\.isNumber) })
+    }
+
+    private static let camelBoundary = try! NSRegularExpression(pattern: "(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
+
+    private static func words(_ text: String) -> String {
+        let separated = camelBoundary.stringByReplacingMatches(in: text, range: NSRange(text.startIndex..., in: text), withTemplate: " ")
+        return separated.lowercased().split { !$0.isLetter && !$0.isNumber }.joined(separator: " ")
+    }
+
+    private static func containsAny(_ terms: [String], in normalized: String) -> Bool {
+        let padded = " " + normalized + " "
+        return terms.contains { term in
+            term.allSatisfy(\.isASCII) ? padded.contains(" " + term + " ") : normalized.contains(term)
+        }
+    }
+}
+
 struct FileSuggestion: Identifiable, Hashable {
     let id: UUID
     let source: URL
