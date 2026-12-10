@@ -276,7 +276,13 @@ struct ReviewReplay {
             precondition(model.suggestions.map(\.source.standardizedFileURL.path) == [unconfirmed.standardizedFileURL.path])
             #if REVIEW_SHARING
             let queued = model.suggestions[0]
-            precondition(model.sourceForSharing(queued, asSeen: nil) == unconfirmed)
+            guard let shareSource = model.sourceForSharing(queued, asSeen: nil) else {
+                preconditionFailure("An unchanged queued source must be readable for sharing")
+            }
+            precondition(shareSource.standardizedFileURL.path == unconfirmed.standardizedFileURL.path,
+                         "Sharing must select the queued file")
+            let originalBytes = try Data(contentsOf: shareSource)
+            precondition(originalBytes == Data("fixture".utf8))
             try Data("replacement at same path".utf8).write(to: unconfirmed, options: .atomic)
             precondition(model.sourceForSharing(queued, asSeen: ContentRevision(unconfirmed)) == nil)
             precondition(model.suggestions.map(\.id) == [queued.id] && !store.contains(unconfirmed))
