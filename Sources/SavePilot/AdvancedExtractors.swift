@@ -57,10 +57,9 @@ enum AdvancedExtractors {
                 let thumbnail = page.thumbnail(of: NSSize(width: 1600, height: 2200), for: .mediaBox)
                 if let cgImage = thumbnail.cgImage(forProposedRect: nil, context: nil, hints: nil),
                    let result = await Task.detached(priority: .userInitiated, operation: {
-                       analyze(cgImage: cgImage, sourceURL: nil)
-                   }).value,
-                   !result.text.isEmpty {
-                    parts.append(result.text)
+                       recognizePageText(cgImage)
+                   }).value, !result.isEmpty {
+                    parts.append(result)
                     scannedPages += 1
                 }
             }
@@ -167,18 +166,36 @@ enum AdvancedExtractors {
                     entities.append(entity)
                 }
             }
-            return true
+            return entities.count < 20
         }
         return (language, entities)
     }
 
-    private static func analyze(cgImage: CGImage, sourceURL: URL?) -> ImageIntelligenceResult? {
+    private static func textRecognitionRequest() -> VNRecognizeTextRequest {
         let textRequest = VNRecognizeTextRequest()
         textRequest.recognitionLevel = .accurate
         textRequest.usesLanguageCorrection = true
         textRequest.automaticallyDetectsLanguage = true
         textRequest.recognitionLanguages = ["zh-Hans", "zh-Hant", "en-US"]
 
+        return textRequest
+    }
+
+    private static func recognizedText(_ request: VNRecognizeTextRequest) -> String {
+        request.results?.compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n") ?? ""
+    }
+
+    // Only the transcribed text is consumed by the PDF reader.
+    private static func recognizePageText(_ image: CGImage) -> String? {
+        let request = textRecognitionRequest()
+        do {
+            try VNImageRequestHandler(cgImage: image).perform([request])
+            return recognizedText(request)
+        } catch { return nil }
+    }
+
+    private static func analyze(cgImage: CGImage, sourceURL: URL?) -> ImageIntelligenceResult? {
+        let textRequest = textRecognitionRequest()
         let classifyRequest = VNClassifyImageRequest()
         let barcodeRequest = VNDetectBarcodesRequest()
         let faceRequest = VNDetectFaceRectanglesRequest()
@@ -189,9 +206,7 @@ enum AdvancedExtractors {
             return nil
         }
 
-        let text = textRequest.results?
-            .compactMap { $0.topCandidates(1).first?.string }
-            .joined(separator: "\n") ?? ""
+        let text = recognizedText(textRequest)
         let labels = classifyRequest.results?
             .filter { $0.confidence >= 0.12 }
             .prefix(8)
@@ -227,7 +242,7 @@ enum AdvancedExtractors {
         process.arguments = arguments
         let pipe = Pipe()
         process.standardOutput = pipe
-        process.standardError = Pipe()
+        process.standardError = FileHandle.nullDevice
         do {
             try process.run()
             let data = pipe.fileHandleForReading.readDataToEndOfFile()

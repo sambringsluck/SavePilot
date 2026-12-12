@@ -135,9 +135,14 @@ def run():
         base = Path(temp).resolve()
         baseline = base / "baseline" / "savepilot"
         baseline.mkdir(parents=True)
-        for name in ("__init__.py", "core.py", "desktop_bridge.py"):
-            ref = f"{args.baseline}:CrossPlatform/src/savepilot/{name}"
-            (baseline / name).write_bytes(subprocess.check_output(["git", "show", ref], cwd=REPO))
+        package = "CrossPlatform/src/savepilot"
+        files = subprocess.check_output(
+            ["git", "ls-tree", "--name-only", args.baseline + ":" + package], cwd=REPO, text=True
+        ).splitlines()
+        for name in files:
+            if name.endswith(".py"):
+                ref = f"{args.baseline}:{package}/{name}"
+                (baseline / name).write_bytes(subprocess.check_output(["git", "show", ref], cwd=REPO))
         candidate = REPO / "CrossPlatform/src"
         sys.path.insert(0, str(candidate))
         prepare(base, args.large_mb)

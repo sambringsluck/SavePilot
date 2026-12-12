@@ -102,6 +102,21 @@ class ReviewDecisionTests(unittest.TestCase):
         self.assertTrue(any(row["source"] == str(pending) for row in rows))
         self.assertFalse(any(row["actionable"] and row["source"] == str(self.source) for row in rows))
 
+    def test_scan_of_handled_revisions_skips_index_but_still_removes_rows(self):
+        stamp = review_store.revision(self.source)
+        review_store.decide(self.source, stamp)
+        scan = ("scan", "--review", "--watch", self.inbox, "--root", self.archive)
+        with patch.object(desktop_bridge, "profiles_for_roots", side_effect=AssertionError("unnecessary index")):
+            self.assertEqual(self.bridge(*scan), [
+                {"source": str(self.source), "revision": stamp, "actionable": False}
+            ])
+        self.source.write_text("Physics worksheet update: force, energy, motion.")
+        with patch.object(desktop_bridge, "profiles_for_roots", wraps=core.profiles_for_roots) as index:
+            rows = self.bridge(*scan)
+            index.assert_called_once()
+            self.assertTrue(rows[0]["actionable"])
+            self.assertNotEqual(rows[0]["revision"], stamp)
+
     def test_concurrent_decisions_can_only_apply_once(self):
         stamp = review_store.revision(self.source)
         def keep(_):

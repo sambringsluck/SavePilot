@@ -72,10 +72,11 @@ def compare(baseline, candidate):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--baseline", default="beb8234")
+    parser.add_argument("--fixtures", type=Path, default=FIXTURES)
     parser.add_argument("--worker", type=Path)
     args = parser.parse_args()
     if args.worker:
-        cases = json.loads(FIXTURES.read_text(encoding="utf-8"))
+        cases = json.loads(args.fixtures.read_text(encoding="utf-8"))
         print(json.dumps(evaluate(args.worker, cases)))
         return
     with tempfile.TemporaryDirectory() as temp:
@@ -88,7 +89,7 @@ def main():
         runs = []
         for src in (baseline.parent, REPO / "CrossPlatform/src"):
             runs.append(json.loads(subprocess.check_output(
-                [sys.executable, __file__, "--worker", str(base / "cases")],
+                [sys.executable, __file__, "--worker", str(base / "cases"), "--fixtures", str(args.fixtures)],
                 env=dict(os.environ, PYTHONPATH=str(src), PYTHONHASHSEED="0"))))
         print(json.dumps(compare(*runs), indent=2, ensure_ascii=False))
 

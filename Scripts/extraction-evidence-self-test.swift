@@ -40,6 +40,17 @@ enum ExtractionEvidenceSelfTest {
             throw Failure("Words written by the author must survive even when they resemble extraction notes")
         }
 
+        let short = "AP Physics C Mechanics homework 4: force, energy and momentum."
+        try short.write(to: textFile, atomically: true, encoding: .utf8)
+        let plain = await ContentExtractor.extract(from: textFile)
+        guard plain.text == short, plain.signals == ["可读文本"] else {
+            throw Failure("A short text file must reach classification exactly once, without thumbnail OCR")
+        }
+        let utf16 = "地理课堂笔记，观察水循环与喀斯特地貌。"
+        try utf16.write(to: textFile, atomically: true, encoding: .utf16)
+        let chinese = await ContentExtractor.extract(from: textFile)
+        guard chinese.text == utf16 else { throw Failure("UTF-16 text must preserve every character") }
+
         let scan = root.appendingPathComponent("scan.pdf")
         try makePDF(scan, sentence: "Statistics lesson: sampling probability and variance.", pages: 1, raster: true)
         let ocr = await ContentExtractor.extract(from: scan)

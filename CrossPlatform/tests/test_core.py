@@ -353,6 +353,71 @@ class SavePilotCoreTests(unittest.TestCase):
             result = recommend(source, [root], profiles)
             self.assertEqual(Path(result.destination).resolve(), root.resolve())
 
+    def test_document_fallback_requires_independent_evidence(self):
+        cases = [
+            ("Boarding pass, Flight SQ051, Gate D02", "旅行"),
+            ("电子登机牌 登机口B12座位15C", "旅行"),
+            ("Boarding pass with one assigned seat 3A.", None),
+            ("Boarding pass template: gate A2, seat 02A", None),
+            ("登机牌样张，航班号 MU123，座位 11C", None),
+            ("Code review: verify the parser's error handling.", "代码"),
+            ("合并请求：请补充单元测试，检查异常处理。", "代码"),
+            ("A building code review on parsing the proposed language.", None),
+            ("A code review was scheduled for next week.", None),
+            ("A biology worksheet on genetics and evolution mentioned a pull request for a parser.", "生物"),
+            ("Receipt. Merchant, amount paid. Boarding pass: seat 32A, gate G2.", "收据"),
+        ]
+        with tempfile.TemporaryDirectory() as temporary:
+            base = Path(temporary).resolve()
+            archive = base / "archive"
+            archive.mkdir()
+            source = base / "notes.txt"
+            for body, expected in cases:
+                with self.subTest(body=body):
+                    source.write_text(body, encoding="utf-8")
+                    result = recommend(source, [archive], [])
+                    self.assertEqual(Path(result.destination), archive / expected if expected else base)
+
+    def test_deferred_project_checks_keep_the_best_two_valid_folders(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            base = Path(temporary).resolve()
+            archive = base / "archive"
+            source = base / "scan.txt"
+            source.write_text("zircon")
+            profiles = []
+            # The closest two matches are protected. The fourth profile scores
+            # below the acceptance threshold but is still a valid runner-up.
+            for label, weight in [("alpha-submission/work", .99), ("beta-award/tests", .96),
+                                  ("minerals", .21), ("engineering", .18)]:
+                folder = archive / label
+                folder.mkdir(parents=True)
+                profiles.append(FolderProfile(str(folder), {"zircon": weight}, 2, 1, []))
+            self.assertEqual(Path(recommend(source, [archive], profiles).destination), base)
+            (archive / "engineering").rmdir()
+            self.assertEqual(Path(recommend(source, [archive], profiles).destination), archive / "minerals")
+            source.write_text("alpha zircon")
+            self.assertEqual(Path(recommend(source, [archive], profiles).destination), archive / "alpha-submission/work")
+
+    def test_cached_labels_never_authorize_a_relinked_candidate(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            base = Path(temporary).resolve()
+            archive = base / "archive"
+            top = archive / "minerals"
+            next_best = archive / "research"
+            for folder in (top, next_best):
+                folder.mkdir(parents=True)
+            source = base / "scan.txt"
+            source.write_text("zircon")
+            profiles = [FolderProfile(str(folder), {"zircon": weight}, 2, 1, [])
+                        for folder, weight in ((top, .95), (next_best, .60))]
+            self.assertEqual(Path(recommend(source, [archive], profiles).destination), top)
+            top.rmdir()
+            try:
+                top.symlink_to(base, target_is_directory=True)
+            except OSError as error:
+                self.skipTest(f"directory symlinks unavailable: {error}")
+            self.assertEqual(Path(recommend(source, [archive], profiles).destination), next_best)
+
     def test_confirm_move_is_collision_safe(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary); inbox = root / "inbox"; target = root / "target"

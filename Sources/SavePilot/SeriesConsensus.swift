@@ -34,6 +34,11 @@ enum SeriesConsensus {
             let destination = URL(fileURLWithPath: winner.key, isDirectory: true)
             for index in indices {
                 let original = result[index]
+                if original.reason.hasPrefix("系列文件一致性："),
+                   !original.createsFolder,
+                   original.finalDestinationFolder.standardizedFileURL.path == winner.key {
+                    continue
+                }
                 result[index] = FileSuggestion(
                     id: original.id,
                     source: original.source,
@@ -51,16 +56,15 @@ enum SeriesConsensus {
         return result
     }
 
+    private static let patterns = [
+        #"(?:[_\- ]+(?:page|slide|img|image|scan|screen|截图)?[_\- ]*\d{1,3})$"#,
+        #"(?:\(\d{1,3}\))$"#
+    ].map { try! NSRegularExpression(pattern: $0, options: [.caseInsensitive]) }
+
     private static func seriesKey(for url: URL) -> String? {
-        let name = url.deletingPathExtension().lastPathComponent.lowercased()
-        let patterns = [
-            #"(?:[_\- ]+(?:page|slide|img|image|scan|screen|截图)?[_\- ]*\d{1,3})$"#,
-            #"(?:\(\d{1,3}\))$"#
-        ]
-        var stem = name
+        var stem = url.deletingPathExtension().lastPathComponent.lowercased()
         var matched = false
-        for pattern in patterns {
-            guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { continue }
+        for regex in patterns {
             let range = NSRange(stem.startIndex..<stem.endIndex, in: stem)
             if let match = regex.firstMatch(in: stem, range: range), match.range.location != NSNotFound,
                let swiftRange = Range(match.range, in: stem) {

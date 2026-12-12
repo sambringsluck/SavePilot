@@ -58,11 +58,19 @@ final class AppModel: ObservableObject {
     private let learningStore = LearningStore()
     private let userProfileStore = UserProfileStore()
     private let defaults = UserDefaults.standard
-    private var folderKnowledgeProfiles = FolderKnowledgeIndex.load()
+    private var preparedKnowledge: FolderKnowledgeIndex.Prepared?
+    private var profileGeneration = 0
+    private var folderKnowledgeProfiles = FolderKnowledgeIndex.load() {
+        didSet {
+            preparedKnowledge = nil
+            profileGeneration += 1
+        }
+    }
     private var pendingURLs: [(url: URL, allowExisting: Bool)] = []
     private var processingQueue = false
     private var recentContentByPath: [String: ExtractedContent] = [:]
     private let relationshipGraph = RelationshipGraphCache()
+    private let signatureCache = DocumentRelationshipEngine.SignatureCache()
     private let reviewedFiles = ReviewedFileStore()
     private var contentRevisions: [String: ContentRevision] = [:]
 
@@ -662,14 +670,18 @@ final class AppModel: ObservableObject {
         trimRelationshipCorpus(keeping: [url.standardizedFileURL.path])
         let suggestionEngine = engine
         let userProfile = userProfileStore.snapshot
-        let academicTopic = suggestionEngine.specificTopicMatch(
-            for: url, content: content, profile: userProfile
-        )
-        let contentIntent = suggestionEngine.strongContentIntent(for: url, content: content)
-        let isResearchSubmission = contentIntent == nil && ResearchSubmission(source: url, text: content.text) != nil
-        let topic = await Task.detached(priority: .userInitiated) {
-            suggestionEngine.topicName(for: url, content: content, profile: userProfile)
+        let profiles = folderKnowledgeProfiles
+        let generation = profileGeneration
+        let cached = preparedKnowledge
+        let (analysis, prepared) = await Task.detached(priority: .userInitiated) {
+            let analysis = suggestionEngine.analyze(source: url, content: content, profile: userProfile)
+            return (analysis, cached ?? FolderKnowledgeIndex.Prepared(profiles: profiles))
         }.value
+        // A refresh may have completed while this file was being analyzed.
+        if generation == profileGeneration { preparedKnowledge = prepared }
+        let academicTopic = analysis.academic
+        let contentIntent = analysis.intent
+        let isResearchSubmission = analysis.submission != nil
         let retrievedMemory = learningStore.recommendation(for: url, content: content, roots: roots)
         let learned = retrievedMemory.flatMap { memory -> LearningStore.Recommendation? in
             if isResearchSubmission { return memory.matchesResearchProject ? memory : nil }
@@ -677,9 +689,8 @@ final class AppModel: ObservableObject {
                 memory, academicMatch: academicTopic, contentIntent: contentIntent
             ) ? memory : nil
         }
-        let profiles = folderKnowledgeProfiles
         var knowledgeCandidate = learned == nil && !isResearchSubmission ? await Task.detached(priority: .userInitiated) {
-            FolderKnowledgeIndex.recommend(source: url, content: content, profiles: profiles)
+            FolderKnowledgeIndex.recommend(source: url, content: content, prepared: prepared)
         }.value : nil
         let clearLocal = aiBackend == .automatic && OllamaRecommender.canSkipModelReview(knowledgeCandidate)
         var embeddingShortlist: [FolderKnowledgeProfile] = []
@@ -724,7 +735,7 @@ final class AppModel: ObservableObject {
                 embeddingStatus = "本地模型与目录内容证据一致。"
             }
         }
-        let strongTitleCategory = suggestionEngine.strongTitleCategoryName(for: url)
+        let strongTitleCategory = analysis.strongTitle
         let knowledge = knowledgeCandidate.flatMap { candidate in
             if let contentIntent {
                 return suggestionEngine.destination(
@@ -748,23 +759,21 @@ final class AppModel: ObservableObject {
             ) ? candidate : nil
         }
         let novelThemeReady = learned == nil && !isResearchSubmission
-            ? learningStore.observeNovelTheme(source: url, content: content, topic: topic)
+            ? learningStore.observeNovelTheme(source: url, content: content, topic: analysis.topic)
             : false
         // New folders are restricted to reusable, bounded topic categories.
         // A strong title/body signal may propose one immediately; weaker themes
         // must first recur across three distinct files. Creation still requires
         // an explicit user confirmation.
-        let allowCreatingFolder = learned == nil
-            && (suggestionEngine.stableNewFolderName(
-                for: url, content: content, profile: userProfile
-            ) != nil || novelThemeReady)
+        let allowCreatingFolder = learned == nil && (analysis.stableFolder != nil || novelThemeReady)
         var contentFallback = await Task.detached(priority: .userInitiated) {
             suggestionEngine.suggest(
                 for: url,
                 content: content,
                 roots: roots,
                 allowCreatingFolder: allowCreatingFolder,
-                profile: userProfile
+                profile: userProfile,
+                analysis: analysis
             )
         }.value
         if rejectedModelPaths.contains(contentFallback.finalDestinationFolder.standardizedFileURL.path) {
@@ -820,7 +829,8 @@ final class AppModel: ObservableObject {
             if let group = DocumentRelationshipEngine.namedRecommendation(
                 for: url,
                 content: content,
-                corpus: recentContentByPath
+                corpus: recentContentByPath,
+                cache: signatureCache
             ), let root = roots.first?.standardizedFileURL {
                 let target = root.appendingPathComponent(group.topicName, isDirectory: true)
                 let exists = FileManager.default.fileExists(atPath: target.path)
@@ -842,7 +852,7 @@ final class AppModel: ObservableObject {
                 source: url,
                 content: content,
                 roots: roots,
-                profiles: profiles
+                prepared: prepared
             )
             suggestion = enforceAcademicBoundary(
                 suggestion,
@@ -960,33 +970,45 @@ final class AppModel: ObservableObject {
             if let content = recentContentByPath[path] { result[path] = content }
         }
         recentContentByPath = result
+        signatureCache.restrict(to: result)
         contentRevisions = contentRevisions.filter { result[$0.key] != nil }
     }
 
     private func preloadRelationshipContent(_ candidates: [(url: URL, modified: Date)]) async {
-        for start in stride(from: 0, to: candidates.count, by: 6) {
-            guard !Task.isCancelled else { return }
-            let chunk = Array(candidates[start..<min(start + 6, candidates.count)])
-            await withTaskGroup(of: (URL, ContentRevision?, ExtractedContent).self) { group in
-                for candidate in chunk {
-                    let url = candidate.url
-                    let path = url.standardizedFileURL.path
-                    let revision = ContentRevision(url)
-                    if let revision, revision == contentRevisions[path], recentContentByPath[path] != nil {
-                        continue
-                    }
+        // Keep six reads in flight. One scanned PDF must not stall every
+        // subsequent group of text documents while it waits for OCR.
+        await withTaskGroup(of: (URL, ContentRevision, ExtractedContent).self) { group in
+            var pending = 0
+            @MainActor func store(_ result: (URL, ContentRevision, ExtractedContent)) {
+                let (url, revision, content) = result
+                guard ContentRevision(url) == revision else { return }
+                let path = url.standardizedFileURL.path
+                recentContentByPath[path] = content
+                contentRevisions[path] = revision
+            }
+            for candidate in candidates {
+                guard !Task.isCancelled else { return }
+                let url = candidate.url
+                let path = url.standardizedFileURL.path
+                guard let revision = ContentRevision(url) else {
                     recentContentByPath[path] = nil
                     contentRevisions[path] = nil
-                    group.addTask {
-                        (url, revision, await ContentExtractor.extract(from: url))
-                    }
+                    continue
                 }
-                for await (url, revision, content) in group {
-                    guard !Task.isCancelled, ContentRevision(url) == revision else { continue }
-                    let path = url.standardizedFileURL.path
-                    recentContentByPath[path] = content
-                    contentRevisions[path] = revision
+                if revision == contentRevisions[path], recentContentByPath[path] != nil { continue }
+                recentContentByPath[path] = nil
+                contentRevisions[path] = nil
+                group.addTask { (url, revision, await ContentExtractor.extract(from: url)) }
+                pending += 1
+                if pending == 6, let result = await group.next() {
+                    guard !Task.isCancelled else { return }
+                    store(result)
+                    pending -= 1
                 }
+            }
+            for await result in group {
+                guard !Task.isCancelled else { return }
+                store(result)
             }
         }
     }
@@ -996,18 +1018,18 @@ final class AppModel: ObservableObject {
         source: URL,
         content: ExtractedContent,
         roots: [URL],
-        profiles: [FolderKnowledgeProfile]
+        prepared: FolderKnowledgeIndex.Prepared
     ) -> FileSuggestion {
         guard let conflict = FolderKnowledgeIndex.hierarchyConflict(
             containing: suggestion.finalDestinationFolder,
-            profiles: profiles
+            prepared: prepared
         ), let root = roots.first?.standardizedFileURL else { return suggestion }
         let project = DocumentRelationshipEngine.specificTopicName(for: source, content: content)
         let plannedFolder = ensureHierarchyRelocationSuggestion(
             conflict: conflict,
             projectName: project,
             root: root,
-            profiles: profiles
+            profiles: prepared.profiles
         )
         let child = URL(fileURLWithPath: conflict.childPath, isDirectory: true).standardizedFileURL
         return FileSuggestion(

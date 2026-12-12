@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import html
 import json
-import logging
 import math
 import mimetypes
 import os
@@ -12,11 +11,10 @@ import shutil
 import zipfile
 from collections import Counter
 from dataclasses import asdict, dataclass
-from datetime import datetime
+from functools import cached_property
+from itertools import chain
 from pathlib import Path
 from typing import Iterable
-
-logging.getLogger("pypdf").setLevel(logging.ERROR)
 
 
 TEXT_EXTENSIONS = {
@@ -120,13 +118,21 @@ class ExtractedContent:
     signals: list[str]
 
 
-@dataclass(slots=True)
+@dataclass
 class FolderProfile:
     path: str
     weights: dict[str, float]
     sampled_files: int
     coherence: float
     extensions: list[str]
+
+    @cached_property
+    def folder(self) -> Path:
+        return Path(self.path)
+
+    @cached_property
+    def label_terms(self) -> frozenset[str]:
+        return frozenset(tokens(self.folder.name))
 
 
 @dataclass(slots=True)
@@ -217,6 +223,8 @@ def _extract_openxml(path: Path) -> str:
 
 def _extract_pdf(path: Path) -> tuple[str, str]:
     try:
+        import logging
+        logging.getLogger("pypdf").setLevel(logging.ERROR)
         from pypdf import PdfReader  # type: ignore
     except ImportError:
         return "", "PDF（安装 savepilot[pdf] 后可读取正文）"
@@ -308,7 +316,7 @@ def tokens(text: str) -> list[str]:
     for raw in re.findall(r"[a-zA-Z][a-zA-Z0-9']+|[\u3400-\u9fff]+", text.lower()):
         if raw in STOP_WORDS:
             continue
-        if re.fullmatch(r"[\u3400-\u9fff]+", raw) and len(raw) > 4:
+        if not raw.isascii() and len(raw) > 4:
             result.extend(raw[i:i + 2] for i in range(len(raw) - 1))
         elif len(raw) >= 2:
             result.append(raw)
@@ -316,7 +324,6 @@ def tokens(text: str) -> list[str]:
 
 
 def _contains(signal: str, evidence: str, token_set: set[str]) -> bool:
-    signal = signal.lower()
     return signal in evidence if (" " in signal or not signal.isascii()) else signal in token_set
 
 
@@ -372,13 +379,28 @@ def _geography_destination(folders: Iterable[Path], roots: list[Path], evidence:
     return explicit[0] if len(explicit) == 1 else None
 
 
+# English single-word signals are exact token matches. Multi-word labels
+# intentionally retain their substring behavior, including the plural variants.
+_ENGLISH_SIGNALS = {term for aliases, keywords in SUBJECTS.values() for term in (*aliases, *keywords)
+                    if term.isascii()}
+_ENGLISH_SIGNALS.update(term + "s" for term in SUBJECTS["地理"][1] if term.isascii())
+_SUBJECT_PHRASES = tuple(term for term in _ENGLISH_SIGNALS if " " in term)
+
+
 def classify_subject(title: str, body: str) -> tuple[str, float, list[str]] | None:
     title_l, body_l = title.lower(), body.lower()
-    title_tokens, body_tokens = set(tokens(title_l)), set(tokens(body_l))
+    # Only ASCII single-word signals use token lookup here. Non-Latin
+    # subjects and phrases are tested against the original text directly.
+    title_tokens = set(re.findall(r"[a-z][a-z0-9']+", title_l)) - STOP_WORDS
+    body_tokens = set(re.findall(r"[a-z][a-z0-9']+", body_l)) - STOP_WORDS
+    if (title_l.isascii() and body_l.isascii() and _ENGLISH_SIGNALS.isdisjoint(title_tokens)
+            and _ENGLISH_SIGNALS.isdisjoint(body_tokens)
+            and not any(term in title_l or term in body_l for term in _SUBJECT_PHRASES)):
+        return None
     ranked: list[tuple[str, float, list[str], bool, bool]] = []
     for subject, (aliases, keywords) in SUBJECTS.items():
         score, hits, title_alias, body_alias = 0.0, set(), False, False
-        alias_norm = {alias.lower() for alias in aliases}
+        alias_norm = set(aliases)
         # A site location in a maintenance report is not a geography subject label.
         alias_title = title_l.replace("地理位置", "") if subject == "地理" else title_l
         alias_body = body_l.replace("地理位置", "") if subject == "地理" else body_l
@@ -388,7 +410,7 @@ def classify_subject(title: str, body: str) -> tuple[str, float, list[str]] | No
             elif _contains(alias, alias_body, body_tokens):
                 score += 2.8; hits.add(alias); body_alias = True
         for keyword in keywords:
-            if keyword.lower() in alias_norm:
+            if keyword in alias_norm:
                 continue
             in_title = _contains(keyword, title_l, title_tokens)
             found = in_title or _contains(keyword, body_l, body_tokens)
@@ -576,18 +598,19 @@ def _research_deliverable(path: Path, content: ExtractedContent) -> bool:
     opening = content.text[:900].casefold()
     defense = r"\b(?:(?:research|thesis|project|dissertation) defen[cs]e|thesis submission)\b|(?:研究|论文|项目|课题)答辩"
     classroom = r"\b(?:lesson|worksheet|homework|problem set|practice problems|exam|examination|lecture notes|training|(?:problem|question) \d+)\b|(?:课件|教案|讲义|试卷|习题|例题|真题|练习|培训|备考|课程标准)"
-    if re.search(classroom, title):
-        return False
-    if re.search(defense, title):
-        return True
-    if re.search(classroom, opening) and re.search(r"\b(?:ap|ib|igcse|course)\b|课堂|课程", title):
-        return False
-    if re.search(defense, opening):
-        return True
     award = r"\b(?:award|prize|competition|contest|conference)\b|(?:科研奖|研究奖|竞赛|大奖|奖项|参赛|申报)"
     delivery = r"\b(?:beamer|defen[cs]e|manuscript|submission|presentation)\b|(?:答辩|参赛论文|投稿|研究汇报)"
-    if not re.search(award, title) or re.search(classroom, opening):
+    named_defense = re.search(defense, title)
+    content_defense = re.search(defense, opening)
+    event = re.search(award, title)
+    if not (named_defense or content_defense or event) or re.search(classroom, title):
         return False
+    if named_defense:
+        return True
+    if re.search(classroom, opening):
+        return bool(content_defense and not re.search(r"\b(?:ap|ib|igcse|course)\b|课堂|课程", title))
+    if content_defense:
+        return True
     if re.search(delivery, title):
         return True
     # A competition “paper” may simply be an exam. The ambiguous format
@@ -603,7 +626,7 @@ def _research_destination(path: Path, roots: list[Path], profiles: list[FolderPr
     # empty top-level directory which has no examples in the topic index yet.
     folders = set(roots)
     for profile in profiles:
-        folder = Path(profile.path)
+        folder = profile.folder
         if not any(folder.is_relative_to(root) for root in roots):
             continue
         for parent in (folder, *folder.parents):
@@ -781,7 +804,8 @@ def save_profiles(profiles: list[FolderProfile]) -> Path:
 def load_profiles() -> list[FolderProfile]:
     target = data_directory() / "cross-platform-index-v1.json"
     try:
-        return [FolderProfile(**item) for item in json.loads(target.read_text(encoding="utf-8")) if Path(item["path"]).is_dir()]
+        profiles = (FolderProfile(**item) for item in json.loads(target.read_text(encoding="utf-8")))
+        return [profile for profile in profiles if profile.folder.is_dir()]
     except (OSError, ValueError, TypeError, KeyError):
         return []
 
@@ -797,7 +821,7 @@ def _protected_anchor(folder_name: str) -> str | None:
 
 def _intent_compatible(folder: Path, roots: set[Path], query: str) -> bool:
     # Inspect the actual ancestor chain. A parent with no sample files has no profile.
-    for parent in (folder, *folder.parents):
+    for parent in chain((folder,), folder.parents):
         anchor = _protected_anchor(parent.name)
         if anchor and anchor not in query:
             return False
@@ -813,7 +837,7 @@ def profiles_for_roots(roots: list[Path], cached: list[FolderProfile] | None = N
     for profile in cached if cached is not None else load_profiles():
         # Stored paths are canonical at index time. Revalidate the actual selected
         # destination below, so ordinary queries need no filesystem walk per profile.
-        folder = Path(profile.path)
+        folder = profile.folder
         for root in resolved_roots:
             if folder.is_relative_to(root):
                 scoped[profile.path] = profile
@@ -821,6 +845,36 @@ def profiles_for_roots(roots: list[Path], cached: list[FolderProfile] | None = N
     if uncovered:
         scoped.update((p.path, p) for p in discover_profiles(r for r in resolved_roots if r in uncovered))
     return list(scoped.values())
+
+
+def _document_category(query: str) -> str | None:
+    # A pass must contain independently populated travel fields. A design
+    # brief about boarding passes, or theatre seating alone, isn't a ticket.
+    if "boarding pass" in query or "登机牌" in query:
+        if any(term in query for term in ("template", "mockup", "sample boarding pass", "boarding pass example",
+                                          "boarding pass sample", "demo boarding pass", "模板", "样张", "示例")):
+            return None
+        fields = (
+            r"(?:\bgate\b|登机口)\s*[:：#-]?\s*[a-z]?\d{1,3}[a-z]?(?![a-z0-9])",
+            r"(?:\bseat\b|座位号?)\s*[:：#-]?\s*\d{1,3}[a-z](?![a-z0-9])",
+            r"(?:\bflight\b(?: no\.?)?|航班号?)\s*[:：#-]?\s*[a-z0-9]{2}\s?\d{1,4}(?![a-z0-9])",
+            r"(?:\bboarding time\b|登机时间)\s*[:：-]?\s*\d{1,2}:\d{2}(?![a-z0-9])",
+        )
+        if sum(bool(re.search(field, query)) for field in fields) >= 2:
+            return "旅行"
+
+    review = ("code review", "source code audit", "pull request", "merge request", "代码审查", "代码评审", "合并请求")
+    if any(signal in query for signal in review):
+        if re.search(r"\b(?:building|postal|dress|zoning|fire|tax) code review\b", query):
+            return None
+        implementation = (
+            "parser", "unit test", "return value", "exception handl", "null check", "syntax error", "async function",
+            "test suite", "memory leak", "race condition", "stack trace", "error handling", "null pointer",
+            "解析器", "单元测试", "返回值", "异常处理", "参数类型", "函数调用", "语法错误", "空指针", "内存泄漏", "错误处理",
+        )
+        if any(term in query for term in implementation) or ("parsing" in query and "syntax" in query):
+            return "代码"
+    return None
 
 
 def recommend(path: Path, roots: list[Path], profiles: list[FolderProfile] | None = None) -> Suggestion:
@@ -868,7 +922,7 @@ def recommend_from_content(
         aliases = {subject.casefold(), *(alias.casefold() for alias in SUBJECTS[subject][0])}
         eligible = (
             folder for profile in profile_list
-            if ((folder := Path(profile.path)).name.casefold() in aliases
+            if ((folder := profile.folder).name.casefold() in aliases
                 or (subject == "地理" and _geography_course_name(folder.name)))
             and folder.is_dir() and _intent_compatible(folder.resolve(), root_set, query)
         )
@@ -882,34 +936,39 @@ def recommend_from_content(
     else:
         query_counter = Counter(tokens(f"{path.stem} {content.text[:10000]}"))
         query_vector = _vector(query_counter)
+        minimum_score, minimum_margin = 0.20, 0.05
         scored: list[tuple[float, FolderProfile]] = []
         title_terms = set(tokens(path.stem))
         version_only = re.fullmatch(r"(?:final|draft|final version|draft version|终稿|定稿|最终版)(?: \d+)?", _project_label(path.stem))
         for profile in profile_list:
-            folder = Path(profile.path)
-            if folder == path.parent or not _intent_compatible(folder, root_set, query): continue
             if profile.sampled_files < 2 or profile.coherence < 0.18: continue
             # A version label supplies no identity. A lone term such as
             # "distribution" cannot connect such a document to a course.
             if version_only and len(query_counter.keys() & profile.weights.keys()) < 2:
                 continue
+            overlap = len(title_terms & profile.label_terms)
+            if not overlap and profile.weights.keys().isdisjoint(query_vector):
+                continue
             semantic = _cosine(query_vector, profile.weights)
-            path_terms = set(tokens(folder.name))
-            overlap = len(title_terms & path_terms)
             score = semantic * (0.72 + min(0.28, profile.coherence * 0.28)) + min(0.18, overlap * 0.09)
-            scored.append((score, profile))
+            # A weak runner-up still counts if it can invalidate the winning margin.
+            if score >= minimum_score - minimum_margin:
+                scored.append((score, profile))
         scored.sort(key=lambda item: item[0], reverse=True)
-        # Resolve only the best two eligible paths. A moved or relinked folder
-        # must still satisfy both the selected-root and project-intent checks.
+        # Only the two highest valid scores affect the decision. Check both the
+        # indexed name and its current target before counting a finalist.
         finalists = []
         for score, profile in scored:
-            folder = Path(profile.path)
+            folder = profile.folder
+            if folder == path.parent or not _intent_compatible(folder, root_set, query):
+                continue
             if folder.is_dir() and _intent_compatible(folder.resolve(), root_set, query):
                 finalists.append((score, profile))
                 if len(finalists) == 2:
                     break
         scored = finalists
-        if scored and scored[0][0] >= 0.20 and scored[0][0] - (scored[1][0] if len(scored) > 1 else 0) >= 0.05:
+        runner_up = scored[1][0] if len(scored) > 1 else 0
+        if scored and scored[0][0] >= minimum_score and scored[0][0] - runner_up >= minimum_margin:
             destination = Path(scored[0][1].path)
             confidence = min(0.94, 0.56 + scored[0][0] * 0.8)
             reason = "对比式内容检索、目录一致度与用途门控一致指向该目录"
@@ -920,6 +979,11 @@ def recommend_from_content(
                 destination = resolved_roots[0] / category_scores[0][0]
                 confidence = 0.68
                 reason = f"正文中多个独立证据指向“{category_scores[0][0]}”"
+            elif category := _document_category(query.replace("_", " ").replace("-", " ")):
+                destination = resolved_roots[0] / category
+                confidence = 0.68
+                reason = ("识别到登机牌及多项已填写的出行信息" if category == "旅行" else
+                          "识别到代码评审用途和具体实现细节")
             else:
                 destination = path.parent
                 confidence = 0.45

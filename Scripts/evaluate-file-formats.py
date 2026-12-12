@@ -79,6 +79,7 @@ def word_recovery(body, extracted):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--baseline", default="beb8234")
     parser.add_argument("--ocr-stress", action="store_true")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as temp:
@@ -97,7 +98,7 @@ def main():
                 path = Path("Sources", "SavePilot", name + ".swift")
                 if version == "baseline":
                     target = tmp / path.name
-                    target.write_bytes(subprocess.check_output(["git", "show", f"beb8234:{path}"], cwd=ROOT))
+                    target.write_bytes(subprocess.check_output(["git", "show", f"{args.baseline}:{path}"], cwd=ROOT))
                 else:
                     target = ROOT / path
                 src.append(target)

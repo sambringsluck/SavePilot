@@ -36,6 +36,7 @@ struct SavePilotSelfTest {
         try testFolderRelocationPlanning()
         try testFolderRelocationDependencyTransitions()
         try testLowCoherenceProjectNeedsIdentityAnchor()
+        try testPreparedFolderEligibility()
         try testEmbeddingCandidateShortlist()
         try testFolderRelocationAndUndo()
         try testFileNameSuggestionAndRename()
@@ -45,7 +46,7 @@ struct SavePilotSelfTest {
         try testGeneralEvidenceArbitration()
         try testFolderPathAutocomplete()
         try testDeepSeekConnectionPayload()
-        print("SavePilot self-test: 38/38 passed")
+        print("SavePilot self-test: 39/39 passed")
     }
 
     private static func testExistingFolderSuggestion() throws {
@@ -700,6 +701,10 @@ struct SavePilotSelfTest {
         guard resolved.allSatisfy({ $0.finalDestinationFolder.standardizedFileURL == project.standardizedFileURL }) else {
             throw SelfTestError.failed("numbered series consensus")
         }
+        let revisited = SeriesConsensus.consolidate(resolved, roots: [root])
+        guard revisited.map(\.reason) == resolved.map(\.reason) else {
+            throw SelfTestError.failed("series reasons grew on a second pass")
+        }
     }
 
     private static func testDocumentRelationshipConsensus() throws {
@@ -761,12 +766,38 @@ struct SavePilotSelfTest {
             kind: "Markdown", summary: "portfolio model"
         )
         let corpus = [finance.standardizedFileURL.path: financeContent]
+        let signatures = DocumentRelationshipEngine.SignatureCache()
         let result = DocumentRelationshipEngine.namedRecommendation(
-            for: modeling, content: modelingContent, corpus: corpus
+            for: modeling, content: modelingContent, corpus: corpus, cache: signatures
         )
         guard result?.topicName == "数学建模进阶课",
               result?.peerNames == ["金融数据问题讨论"]
         else { throw SelfTestError.failed("relationship prepublish recommendation") }
+
+        let unrelated = ExtractedContent(text: "Orchestra rehearsal", kind: "text", summary: "")
+        guard DocumentRelationshipEngine.namedRecommendation(
+            for: modeling, content: modelingContent, corpus: [finance.standardizedFileURL.path: unrelated], cache: signatures
+        ) == nil else { throw SelfTestError.failed("a replaced peer retained its old topic") }
+
+        let graph = RelationshipGraphCache()
+        let other = root.appendingPathComponent("agenda.txt")
+        let rows = [modeling, other, finance].map { url in
+            FileSuggestion(id: UUID(), source: url, destinationFolder: root, proposedFolderName: "",
+                           reason: "", summary: "", confidence: 0.5, createsFolder: false, detectedAt: Date())
+        }
+        let contents = [modeling.standardizedFileURL.path: modelingContent, finance.standardizedFileURL.path: financeContent,
+                        other.standardizedFileURL.path: unrelated]
+        _ = graph.update(rows, contents: contents)
+        graph.discard(from: other)
+        let remaining = graph.update([rows[0], rows[2]], contents: contents)
+        guard remaining.count == 1, remaining[0].left == 0, remaining[0].right == 1,
+              remaining[0].relation.topicName == result?.topicName, graph.comparisons == 3 else {
+            throw SelfTestError.failed("reviewing the middle row should preserve and renumber the surviving edge")
+        }
+        graph.discard(from: modeling)
+        guard graph.update([rows[2]], contents: contents).isEmpty else {
+            throw SelfTestError.failed("retired relationship still affected a surviving row")
+        }
     }
 
     private static func testFolderHierarchyRelationships() throws {
@@ -789,13 +820,14 @@ struct SavePilotSelfTest {
                 dominantFiles: 4, coherence: 0.8, hyperedges: [], updatedAt: Date()
             )
         ]
-        let conflicts = FolderKnowledgeIndex.hierarchyConflicts(in: profiles)
+        let prepared = FolderKnowledgeIndex.Prepared(profiles: profiles)
+        let conflicts = prepared.conflicts
         guard conflicts.count == 1,
               conflicts[0].childPath == ieo.standardizedFileURL.path,
               conflicts[0].parentSubject == "语言",
               conflicts[0].childSubject == "经济学",
               FolderKnowledgeIndex.hierarchyConflict(
-                containing: ieo.appendingPathComponent("archive"), profiles: profiles
+                containing: ieo.appendingPathComponent("archive"), prepared: prepared
               ) != nil,
               FolderKnowledgeIndex.hierarchyConflict(
                 containing: english, profiles: profiles
@@ -899,6 +931,43 @@ struct SavePilotSelfTest {
         guard recommendation?.destination.standardizedFileURL.path != hill.standardizedFileURL.path else {
             throw SelfTestError.failed("low-coherence project accepted without identity anchor")
         }
+    }
+
+    private static func testPreparedFolderEligibility() throws {
+        func folder(_ name: String, _ weights: [String: Double]) -> FolderKnowledgeProfile {
+            FolderKnowledgeProfile(
+                path: "/Archive/" + name, weights: weights, extensions: ["pdf"],
+                sampledFiles: 4, consideredFiles: 4, dominantFiles: 4, coherence: 0.8,
+                hyperedges: [], updatedAt: .distantPast
+            )
+        }
+        let profiles = [
+            folder("Opal", ["opal": 1, "river": 8]), folder("Mango", ["opal": 1]),
+            folder("Elder", ["fern": 1]), folder("Birch Award", ["cedar": 1]),
+            folder("Birch Award/Pine", ["glacier": 1])
+        ]
+        let prepared = FolderKnowledgeIndex.Prepared(profiles: profiles)
+        func route(_ path: String, body: String = "", excluding: Set<String> = []) -> FolderKnowledgeRecommendation? {
+            FolderKnowledgeIndex.recommend(
+                source: URL(fileURLWithPath: path),
+                content: ExtractedContent(text: body, kind: "PDF", summary: ""),
+                prepared: prepared, excludingFolders: excluding
+            )
+        }
+        // Excluding a folder changes the prevalence of "opal" and therefore its
+        // weight. An exclusion or project anchor must never affect later queries.
+        guard let original = route("/Loose/opal.pdf"),
+              original.destination.path == profiles[0].path,
+              let filtered = route("/Loose/opal.pdf", excluding: [profiles[1].path]),
+              filtered.score > original.score,
+              route("/Archive/Mango/opal.pdf")?.score == filtered.score,
+              route("/Archive/Opal/opal.pdf") == nil,
+              route("/Loose/pine.pdf") == nil,
+              route("/Loose/pine.pdf", body: "Birch")?.destination.path == profiles[4].path,
+              route("/Loose/pine.pdf", body: "Birch", excluding: [profiles[3].path]) == nil,
+              route("/Loose/pine.pdf") == nil,
+              route("/Loose/opal.pdf")?.score == original.score
+        else { throw SelfTestError.failed("prepared index reused evidence for a different set of eligible folders") }
     }
 
     private static func testFolderRelocationDependencyTransitions() throws {

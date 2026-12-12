@@ -1,0 +1,234 @@
+{
+  "baseline": {
+    "total": 20,
+    "correct": 10,
+    "actionable": 2,
+    "actionable_correct": 1,
+    "missed_actions": 9
+  },
+  "candidate": {
+    "total": 20,
+    "correct": 18,
+    "actionable": 10,
+    "actionable_correct": 9,
+    "missed_actions": 1
+  },
+  "fixed": 8,
+  "regressions": 0,
+  "paired_bootstrap_delta_95": [
+    0.2,
+    0.6
+  ],
+  "by_group": {
+    "flight": {
+      "baseline": {
+        "total": 5,
+        "correct": 0,
+        "actionable": 0,
+        "actionable_correct": 0,
+        "missed_actions": 5
+      },
+      "candidate": {
+        "total": 5,
+        "correct": 5,
+        "actionable": 5,
+        "actionable_correct": 5,
+        "missed_actions": 0
+      }
+    },
+    "code": {
+      "baseline": {
+        "total": 5,
+        "correct": 1,
+        "actionable": 1,
+        "actionable_correct": 1,
+        "missed_actions": 4
+      },
+      "candidate": {
+        "total": 5,
+        "correct": 4,
+        "actionable": 4,
+        "actionable_correct": 4,
+        "missed_actions": 1
+      }
+    },
+    "weak": {
+      "baseline": {
+        "total": 10,
+        "correct": 9,
+        "actionable": 1,
+        "actionable_correct": 0,
+        "missed_actions": 0
+      },
+      "candidate": {
+        "total": 10,
+        "correct": 9,
+        "actionable": 1,
+        "actionable_correct": 0,
+        "missed_actions": 0
+      }
+    }
+  },
+  "cases": [
+    {
+      "group": "flight",
+      "filename": "doc1.txt",
+      "expected": "旅行",
+      "predicted": "旅行",
+      "correct": true,
+      "baseline": "KEEP"
+    },
+    {
+      "group": "flight",
+      "filename": "doc2.txt",
+      "expected": "旅行",
+      "predicted": "旅行",
+      "correct": true,
+      "baseline": "KEEP"
+    },
+    {
+      "group": "flight",
+      "filename": "doc3.txt",
+      "expected": "旅行",
+      "predicted": "旅行",
+      "correct": true,
+      "baseline": "KEEP"
+    },
+    {
+      "group": "flight",
+      "filename": "doc4.txt",
+      "expected": "旅行",
+      "predicted": "旅行",
+      "correct": true,
+      "baseline": "KEEP"
+    },
+    {
+      "group": "flight",
+      "filename": "doc5.txt",
+      "expected": "旅行",
+      "predicted": "旅行",
+      "correct": true,
+      "baseline": "KEEP"
+    },
+    {
+      "group": "code",
+      "filename": "notes1.txt",
+      "expected": "代码",
+      "predicted": "代码",
+      "correct": true,
+      "baseline": "KEEP"
+    },
+    {
+      "group": "code",
+      "filename": "notes2.txt",
+      "expected": "代码",
+      "predicted": "代码",
+      "correct": true,
+      "baseline": "代码"
+    },
+    {
+      "group": "code",
+      "filename": "notes3.txt",
+      "expected": "代码",
+      "predicted": "KEEP",
+      "correct": false,
+      "baseline": "KEEP"
+    },
+    {
+      "group": "code",
+      "filename": "notes4.txt",
+      "expected": "代码",
+      "predicted": "代码",
+      "correct": true,
+      "baseline": "KEEP"
+    },
+    {
+      "group": "code",
+      "filename": "notes5.txt",
+      "expected": "代码",
+      "predicted": "代码",
+      "correct": true,
+      "baseline": "KEEP"
+    },
+    {
+      "group": "weak",
+      "filename": "item1.txt",
+      "expected": "KEEP",
+      "predicted": "KEEP",
+      "correct": true,
+      "baseline": "KEEP"
+    },
+    {
+      "group": "weak",
+      "filename": "item2.txt",
+      "expected": "KEEP",
+      "predicted": "KEEP",
+      "correct": true,
+      "baseline": "KEEP"
+    },
+    {
+      "group": "weak",
+      "filename": "item3.txt",
+      "expected": "KEEP",
+      "predicted": "KEEP",
+      "correct": true,
+      "baseline": "KEEP"
+    },
+    {
+      "group": "weak",
+      "filename": "item4.txt",
+      "expected": "KEEP",
+      "predicted": "KEEP",
+      "correct": true,
+      "baseline": "KEEP"
+    },
+    {
+      "group": "weak",
+      "filename": "item5.txt",
+      "expected": "KEEP",
+      "predicted": "KEEP",
+      "correct": true,
+      "baseline": "KEEP"
+    },
+    {
+      "group": "weak",
+      "filename": "item6.txt",
+      "expected": "KEEP",
+      "predicted": "代码",
+      "correct": false,
+      "baseline": "代码"
+    },
+    {
+      "group": "weak",
+      "filename": "item7.txt",
+      "expected": "KEEP",
+      "predicted": "KEEP",
+      "correct": true,
+      "baseline": "KEEP"
+    },
+    {
+      "group": "weak",
+      "filename": "item8.txt",
+      "expected": "KEEP",
+      "predicted": "KEEP",
+      "correct": true,
+      "baseline": "KEEP"
+    },
+    {
+      "group": "weak",
+      "filename": "item9.txt",
+      "expected": "KEEP",
+      "predicted": "KEEP",
+      "correct": true,
+      "baseline": "KEEP"
+    },
+    {
+      "group": "weak",
+      "filename": "item10.txt",
+      "expected": "KEEP",
+      "predicted": "KEEP",
+      "correct": true,
+      "baseline": "KEEP"
+    }
+  ]
+}

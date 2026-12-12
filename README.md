@@ -13,7 +13,7 @@ SavePilot 是一个本地优先的智能保存与文件归类工具：它监测�
 
 | 版本 | GitHub Release（全部平台） | Mac 原生应用（Apple 芯片） | Windows x64 安装程序 |
 |---|---|---|---|
-| **最新版 · 100x better** | [v1.2.0-preview.16](https://github.com/sambringsluck/SavePilot/releases/tag/v1.2.0-preview.16) | [下载 ZIP](https://github.com/sambringsluck/SavePilot/releases/download/v1.2.0-preview.16/SavePilot-macOS.zip) | [下载 EXE](https://github.com/sambringsluck/SavePilot/releases/download/v1.2.0-preview.16/SavePilot_1.2.16_x64-setup.exe) |
+| **最新版 · 100x better** | [v1.2.0-preview.17](https://github.com/sambringsluck/SavePilot/releases/tag/v1.2.0-preview.17) | [下载 ZIP](https://github.com/sambringsluck/SavePilot/releases/download/v1.2.0-preview.17/SavePilot-macOS.zip) | [下载 EXE](https://github.com/sambringsluck/SavePilot/releases/download/v1.2.0-preview.17/SavePilot_1.2.17_x64-setup.exe) |
 | **优化前 · 回滚版** | [v1.2.0-preview.10](https://github.com/sambringsluck/SavePilot/releases/tag/v1.2.0-preview.10) | [下载 ZIP](https://github.com/sambringsluck/SavePilot/releases/download/v1.2.0-preview.10/SavePilot-macOS.zip) | [下载 EXE](https://github.com/sambringsluck/SavePilot/releases/download/v1.2.0-preview.10/SavePilot_1.2.10_x64-setup.exe) |
 
 其他已发布版本的说明及安装包见[全部 GitHub Releases](https://github.com/sambringsluck/SavePilot/releases)。Linux x86-64 可在对应版本的 **Assets** 中选择 AppImage、DEB 或 RPM。那里也提供 Windows MSI 和跨平台 macOS 桌面版 DMG。`Source code` 是 GitHub 自动生成的源码压缩包。优化前的 `main` 保存在 `before-100x-better` 分支，对应提交 `beb8234`。
@@ -30,25 +30,31 @@ Mac 用户如果看到“Apple 无法验证”弹窗，可按[首次打开被拦
 
 ## 优化前后实测
 
-用同一批文件和相同的候选目录，比较优化前回滚版与最新桌面版。归档准确率按首选目录判定，应当归档却留在原处也算错。
+同一台 Apple M5 Mac 上，五项离线任务各取一次中位耗时再相加，合计从 **3.01 秒降至 0.81 秒，约快 3.73 倍**。各项提速倍率的等权几何平均为 11.86 倍。“100x better”是版本名。用户实际能节省多少时间取决于文件和目录的组合。
 
-| 实测项目 | 优化前 · preview.10 | 100x better · preview.16 |
+| 实测项目 | 优化前 · preview.10 | 100x better · preview.17 |
 |---|---:|---:|
 | 原生离线归档，35 个固定案例 | 16/35 | **35/35** |
 | 其中九门学科的 18 个案例 | 4/18 | **18/18** |
-| 跨平台归档，32 个固定案例 | 19/32 | **30/32** |
-| 原生单份文件稳定后到可审核，暖机中位数 | 325 ms | **271 ms** |
-| 原生冷启动，4 份混合文件全部可审核 | 1.15 s | **0.95 s** |
-| 跨平台扫描 10 份文件、60 个已索引目录 | 709 ms | **24.7 ms** |
-| 跨平台分析 400 MB 合成日志，进程峰值内存中位数 | 428.4 MiB | **48.8 MiB** |
+| 跨平台归档，32 个固定案例 | 19/32 | **32/32** |
+| Mac 原生，暖机后单份短文本入队到可审核 | 559 ms | **8.90 ms** |
+| Mac 原生，首次分析 4 份混合文件到全部可审核 | 1.23 s | **0.77 s** |
+| 跨平台引擎，普通单文件 | 7.56 ms | **6.56 ms** |
+| 跨平台引擎，扫描 10 份文件、60 个已索引目录 | 846 ms | **12.2 ms** |
+| 跨平台引擎，为 400 MB 合成日志生成建议 | 376 ms | **12.8 ms** |
+| 上述日志任务的进程峰值内存中位数 | 427.1 MiB | **45.4 MiB** |
 
-跨平台版有一份代码材料和一份旅行材料仍被保留在原处。准确率以这批样本为限。计时来自同一台 Apple 芯片 Mac，原生审核跑了 7 对，跨平台扫描跑了 11 对。批量扫描约快 28.7 倍。跨平台普通单文件分析从 7.01 ms 增至 7.77 ms。当前原生版的窗口回放还验证了启动扫描、主动重扫和新增文件，三份文件均进入待审核队列，自动激活窗口的次数为零，从 Finder 主动打开时能看到全部三项。[逐例结果与每轮计时](Docs/benchmarks/preview10-vs-preview16.json) · [测试方法](Docs/100x-better.md)
+原生每项 9 轮，跨平台每项 12 轮。计时不含进程启动、等待文件写完、窗口绘制或人工确认。日志按上限读取前 4 MB 再取样。在另一组 **120 个目录** 的测试中，同样扫描 10 份文件，引擎从 3093 ms 降到 16.9 ms（约 183 倍），计入 Python 进程启动和退出后从 3198 ms 降到 94.0 ms（约 34 倍）。这组扩展测试单独统计。
+
+归档按首选目录判分，漏归也算错。固定案例用于回归测试。另留出的 20 个中英文登机牌、代码评审和易混淆样本判对 **18 个**，一份评审漏归，一份消防规范评审误归代码。含极低清图片的压力测试为 **10/18**。建议确认前检查目标目录。后台启动扫描、主动重扫和新文件入队的窗口回放中，三份文件均可审核，自动激活窗口 0 次。
+
+[逐例结果与每轮计时](Docs/benchmarks/preview10-vs-preview16-vs-preview17.json) · [扩大目录规模的测试](Docs/benchmarks/preview17-portable-scale.json) · [测试方法和已知限制](Docs/100x-better.md)
 
 ### 竞赛答辩与课程讲义
 
 一份答辩稿可以用概率分布做分析，也可能与统计讲义使用相同术语。新版会结合答辩、投稿等用途和文件名中的项目标识，优先推荐能唯一匹配的已有项目目录。证据不足时建议保留原位。在 Mac 原生版中，手动选过的自定义目录也可以作为同项目后续材料的归档依据。界面上的 PDF 代表页抽样记录只用于说明读取过程。
 
-在 Mac 离线专项回放中，同一批合成 PDF 分别在有无项目文件夹、纠正 0 次、1 次或 3 次的条件下归档，首选结果从 27/40 提升到 40/40。40 次决策包含对同一文件的重复观察。统计讲义、统计研究报告、生物学习材料和只叫 `Final.pdf` 的文件也作为对照。[逐项结果与测试范围](Docs/benchmarks/preview15-vs-preview16-research.json)
+在 Mac 离线专项回放中，同一批合成 PDF 分别在有无项目文件夹、纠正 0 次、1 次或 3 次的条件下归档，最新版首选结果为 40/40。40 次决策包含对同一文件的重复观察。统计讲义、统计研究报告、生物学习材料和只叫 `Final.pdf` 的文件也作为对照。[逐项结果与测试范围](Docs/benchmarks/preview16-vs-preview17-replays.json)
 
 ## 快速体验 macOS
 

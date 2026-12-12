@@ -100,42 +100,120 @@ enum FolderKnowledgeIndex {
         return profiles
     }
 
+    /// One immutable snapshot per index generation. Only the common set of
+    /// eligible folders can reuse IDF weights. A query that changes membership
+    /// must recompute them, even if it excludes a single folder.
+    struct Prepared: Sendable {
+        let profiles: [FolderKnowledgeProfile]
+        let conflicts: [FolderHierarchyConflict]
+        fileprivate let folders: [IndexedFolder]
+        fileprivate let common: Corpus
+
+        init(profiles: [FolderKnowledgeProfile]) {
+            self.profiles = profiles
+            conflicts = hierarchyConflicts(in: profiles)
+            let blocks = conflicts.map(\.childPath)
+            folders = profiles.compactMap { profile in
+                let url = URL(fileURLWithPath: profile.path, isDirectory: true)
+                let canonical = url.standardizedFileURL
+                let path = canonical.path
+                guard !blocks.contains(where: { path == $0 || path.hasPrefix($0 + "/") }) else { return nil }
+                return IndexedFolder(
+                    profile: profile, path: path,
+                    anchor: protectedProjectAnchor(canonical.lastPathComponent),
+                    pathTerms: Set(tokenCounts(url.pathComponents.suffix(2).joined(separator: " ")).keys),
+                    edges: profile.hyperedges.map { Set($0.members) }
+                )
+            }
+            common = Corpus(folders: Self.eligible(folders, for: ""))
+        }
+
+        private static func eligible(_ candidates: [IndexedFolder], for text: String) -> [IndexedFolder] {
+            let blocked = candidates.compactMap { folder -> String? in
+                guard let anchor = folder.anchor, !text.contains(anchor) else { return nil }
+                return folder.path
+            }
+            guard !blocked.isEmpty else { return candidates }
+            return candidates.filter { folder in
+                !blocked.contains { folder.path == $0 || folder.path.hasPrefix($0 + "/") }
+            }
+        }
+
+        fileprivate func corpus(for text: String, outside source: String, excluding: Set<String>) -> Corpus {
+            if excluding.isEmpty, !folders.contains(where: { folder in
+                folder.path == source || folder.anchor.map { text.contains($0) } == true
+            }) { return common }
+            let candidates = folders.filter { folder in
+                folder.path != source && !excluding.contains { folder.path == $0 || folder.path.hasPrefix($0 + "/") }
+            }
+            return Corpus(folders: Self.eligible(candidates, for: text))
+        }
+    }
+
+    fileprivate struct IndexedFolder: Sendable {
+        let profile: FolderKnowledgeProfile
+        let path: String
+        let anchor: String?
+        let pathTerms: Set<String>
+        let edges: [Set<String>]
+    }
+
+    fileprivate struct Corpus: Sendable {
+        let folders: [IndexedFolder]
+        let documentFrequency: [String: Int]
+        let vectors: [[String: Double]]
+
+        init(folders: [IndexedFolder]) {
+            self.folders = folders
+            var counts: [String: Int] = [:]
+            for folder in folders {
+                for term in folder.profile.weights.keys { counts[term, default: 0] += 1 }
+            }
+            documentFrequency = counts
+            let total = Double(folders.count)
+            vectors = folders.map { folder in
+                var vector = folder.profile.weights
+                for (term, weight) in folder.profile.weights {
+                    let idf = log((total + 1) / (Double(counts[term, default: 1]) + 1)) + 1
+                    vector[term] = weight * idf
+                }
+                return normalized(vector)
+            }
+        }
+    }
+
     static func recommend(
         source: URL,
         content: ExtractedContent,
         profiles: [FolderKnowledgeProfile],
         excludingFolders: Set<String> = []
     ) -> FolderKnowledgeRecommendation? {
-        let conflictedPaths = Set(hierarchyConflicts(in: profiles).map(\.childPath))
-        let initiallyUsable = profiles.filter { profile in
-            let path = URL(fileURLWithPath: profile.path).standardizedFileURL.path
-            return !excludingFolders.contains(where: { path == $0 || path.hasPrefix($0 + "/") })
-                && !conflictedPaths.contains(where: { path == $0 || path.hasPrefix($0 + "/") })
-                && path != source.deletingLastPathComponent().standardizedFileURL.path
-        }
+        recommend(source: source, content: content, prepared: Prepared(profiles: profiles),
+                  excludingFolders: excludingFolders)
+    }
 
-        var queryCounts = tokenCounts(String(content.text.prefix(10_000)))
-        mergeCounts(tokenCounts(content.summary), into: &queryCounts, multiplier: 2)
-        mergeCounts(tokenCounts(content.entities.joined(separator: " ")), into: &queryCounts, multiplier: 2)
-        mergeCounts(tokenCounts(source.deletingPathExtension().lastPathComponent), into: &queryCounts, multiplier: 3)
-        guard !queryCounts.isEmpty else { return nil }
-        let rawQueryText = "\(source.deletingPathExtension().lastPathComponent) \(content.summary) \(String(content.text.prefix(10_000)))".lowercased()
-        let blockedContainers = initiallyUsable.compactMap { profile -> String? in
-            let folder = URL(fileURLWithPath: profile.path).standardizedFileURL
-            guard let anchor = protectedProjectAnchor(folder.lastPathComponent),
-                  !rawQueryText.contains(anchor) else { return nil }
-            return folder.path
-        }
-        let usable = initiallyUsable.filter { profile in
-            let path = URL(fileURLWithPath: profile.path).standardizedFileURL.path
-            return !blockedContainers.contains { path == $0 || path.hasPrefix($0 + "/") }
-        }
+    static func recommend(
+        source: URL,
+        content: ExtractedContent,
+        prepared: Prepared,
+        excludingFolders: Set<String> = []
+    ) -> FolderKnowledgeRecommendation? {
+        guard prepared.folders.count >= 2 else { return nil }
+        let title = source.deletingPathExtension().lastPathComponent
+        let body = String(content.text.prefix(10_000))
+        let rawQueryText = "\(title) \(content.summary) \(body)".lowercased()
+        let corpus = prepared.corpus(for: rawQueryText, outside: source.deletingLastPathComponent().standardizedFileURL.path,
+                                     excluding: excludingFolders)
+        let usable = corpus.folders
         guard usable.count >= 2 else { return nil }
 
-        var documentFrequency: [String: Int] = [:]
-        for profile in usable {
-            for term in profile.weights.keys { documentFrequency[term, default: 0] += 1 }
-        }
+        let nameCounts = tokenCounts(title)
+        var queryCounts = tokenCounts(body)
+        mergeCounts(tokenCounts(content.summary), into: &queryCounts, multiplier: 2)
+        mergeCounts(tokenCounts(content.entities.joined(separator: " ")), into: &queryCounts, multiplier: 2)
+        mergeCounts(nameCounts, into: &queryCounts, multiplier: 3)
+        guard !queryCounts.isEmpty else { return nil }
+        let documentFrequency = corpus.documentFrequency
         let totalProfiles = Double(usable.count)
         var query: [String: Double] = [:]
         for (term, count) in queryCounts {
@@ -147,103 +225,79 @@ enum FolderKnowledgeIndex {
         query = normalized(query)
 
         let sourceExtension = source.pathExtension.lowercased()
-        let sourceNameTerms = Set(tokenCounts(source.deletingPathExtension().lastPathComponent).keys)
+        let sourceNameTerms = Set(nameCounts.keys)
         let entityTerms = Set(content.entities.flatMap { tokenCounts($0).keys })
         let genericTitleTerms: Set<String> = [
             "report", "final", "draft", "copy", "new", "untitled", "version",
             "image", "photo", "scan", "screenshot", "export"
         ]
         let specificSourceNameTerms = sourceNameTerms.subtracting(genericTitleTerms)
-        let queryMembers = entityTerms.union(queryCounts.sorted { $0.value > $1.value }.prefix(36).map(\.key))
-        let scored = usable.map { profile -> (FolderKnowledgeProfile, Double, Double, Double, Double, [String]) in
-            var profileVector: [String: Double] = [:]
-            for (term, weight) in profile.weights {
-                let idf = log((totalProfiles + 1) / (Double(documentFrequency[term, default: 1]) + 1)) + 1
-                profileVector[term] = weight * idf
+        // A single unambiguous title-to-path match outranks every other
+        // channel. Only the winning vector can affect the explanation and
+        // confidence in that case, so leave all unrelated edges untouched.
+        let pathScores = usable.map { min(0.24, Double(specificSourceNameTerms.intersection($0.pathTerms).count) * 0.12) }
+        let rankedPaths = usable.indices.filter { pathScores[$0] >= 0.12 }.sorted { pathScores[$0] > pathScores[$1] }
+        func matchedTerms(_ vector: [String: Double]) -> [String] {
+            let shared = query.count <= vector.count ? query.keys.filter { vector[$0] != nil } : vector.keys.filter { query[$0] != nil }
+            return Array(shared.sorted {
+                (query[$0] ?? 0) * (vector[$0] ?? 0) > (query[$1] ?? 0) * (vector[$1] ?? 0)
+            }.prefix(8))
+        }
+        if let best = rankedPaths.first {
+            let margin = pathScores[best] - (rankedPaths.dropFirst().first.map { pathScores[$0] } ?? 0)
+            if margin >= 0.10 {
+                let folder = usable[best]
+                let vector = corpus.vectors[best]
+                let score = cosine(query, vector)
+                let pathEvidence = specificSourceNameTerms.intersection(folder.pathTerms).sorted()
+                let evidence = Array((pathEvidence + matchedTerms(vector)).reduce(into: [String]()) { values, term in
+                    if !values.contains(term) { values.append(term) }
+                }.prefix(8))
+                return FolderKnowledgeRecommendation(
+                    destination: URL(fileURLWithPath: folder.profile.path, isDirectory: true),
+                    score: min(0.95, 0.56 + score),
+                    margin: margin,
+                    evidenceTerms: evidence,
+                    evidenceChannels: ["文件名/专属目录名", "正文主题"],
+                    confidence: min(0.94, 0.72 + score * 0.55)
+                )
             }
-            profileVector = normalized(profileVector)
-            let semanticScore = cosine(query, profileVector)
-            let hypergraphScore = profile.hyperedges.reduce(0.0) { current, edge in
-                let members = Set(edge.members)
-                let shared = queryMembers.intersection(members)
-                guard shared.count >= 2 else { return current }
-                let edgeScore = pow(Double(shared.count), 1.35)
+        }
+
+        let queryMembers = entityTerms.union(queryCounts.sorted { $0.value > $1.value }.prefix(36).map(\.key))
+        let scored = usable.indices.map { index -> (FolderKnowledgeProfile, Double, Double, Double, Double, [String]) in
+            let folder = usable[index]
+            let profile = folder.profile
+            let vector = corpus.vectors[index]
+            let pathScore = pathScores[index]
+            let extensionScore = (!sourceExtension.isEmpty && profile.extensions.contains(sourceExtension)) ? 1.0 : 0.0
+            let eligible = EvidenceRanker.allowsTopicOnlyRouting(
+                coherence: profile.coherence, sampledFiles: profile.sampledFiles, pathMatch: pathScore
+            ) && (profile.coherence >= 0.50 || pathScore >= 0.12 || folder.edges.contains { !entityTerms.isDisjoint(with: $0) })
+            guard eligible else { return (profile, 0, 0, pathScore, extensionScore, []) }
+            let semanticScore = cosine(query, vector)
+            let hypergraphScore = folder.edges.reduce(0.0) { current, members in
+                let shared = queryMembers.intersection(members).count
+                guard shared >= 2 else { return current }
+                let edgeScore = pow(Double(shared), 1.35)
                     / sqrt(Double(max(1, queryMembers.count * members.count)))
                 return max(current, edgeScore)
             }
-            let pathTerms = Set(tokenCounts(
-                URL(fileURLWithPath: profile.path).pathComponents.suffix(2).joined(separator: " ")
-            ).keys)
-            let explicitPathOverlap = specificSourceNameTerms.intersection(pathTerms).count
-            let pathScore = min(0.24, Double(explicitPathOverlap) * 0.12)
-            let extensionScore = (!sourceExtension.isEmpty && profile.extensions.contains(sourceExtension)) ? 1.0 : 0.0
-            let evidence = query.keys
-                .filter { profileVector[$0] != nil }
-                .sorted { (query[$0] ?? 0) * (profileVector[$0] ?? 0) > (query[$1] ?? 0) * (profileVector[$1] ?? 0) }
-            return (profile, semanticScore, hypergraphScore, pathScore, extensionScore, Array(evidence.prefix(8)))
+            return (profile, semanticScore, hypergraphScore, pathScore, extensionScore, matchedTerms(vector))
         }
 
         let evidenceCandidates = scored.map {
-            let hasEntityAnchor = $0.0.hyperedges.contains { edge in
-                !entityTerms.intersection(edge.members).isEmpty
-            }
-            let topicRoutingAllowed = EvidenceRanker.allowsTopicOnlyRouting(
-                coherence: $0.0.coherence,
-                sampledFiles: $0.0.sampledFiles,
-                pathMatch: $0.3
-            ) && ($0.0.coherence >= 0.50 || $0.3 >= 0.12 || hasEntityAnchor)
-            return FolderEvidenceCandidate(
-                identifier: $0.0.path,
-                semantic: topicRoutingAllowed ? $0.1 : 0,
-                hypergraph: topicRoutingAllowed ? $0.2 : 0,
-                pathMatch: $0.3,
+            FolderEvidenceCandidate(
+                identifier: $0.0.path, semantic: $0.1, hypergraph: $0.2, pathMatch: $0.3,
                 extensionMatch: $0.4,
                 coherence: $0.0.coherence * min(1, Double($0.0.sampledFiles) / 4.0),
                 evidenceTermCount: $0.5.count
             )
         }
-        // A unique literal title-to-path match (especially an acronym such as
-        // IEO) is more specific than broad topical similarity. Generic title
-        // words are removed above, and we abstain when multiple paths share
-        // the same remaining identifier.
-        let explicitPath = scored
-            .filter { $0.3 >= 0.12 }
-            .sorted {
-                if $0.3 != $1.3 { return $0.3 > $1.3 }
-                return $0.1 > $1.1
-            }
-        if let best = explicitPath.first {
-            let secondPath = explicitPath.dropFirst().first?.3 ?? 0
-            if best.3 - secondPath >= 0.10 {
-                let pathTerms = Set(tokenCounts(
-                    URL(fileURLWithPath: best.0.path).pathComponents.suffix(2).joined(separator: " ")
-                ).keys)
-                let pathEvidence = specificSourceNameTerms.intersection(pathTerms).sorted()
-                let evidence = Array((pathEvidence + best.5).reduce(into: [String]()) { values, term in
-                    if !values.contains(term) { values.append(term) }
-                }.prefix(8))
-                return FolderKnowledgeRecommendation(
-                    destination: URL(fileURLWithPath: best.0.path, isDirectory: true),
-                    score: min(0.95, 0.56 + best.1),
-                    margin: best.3 - secondPath,
-                    evidenceTerms: evidence,
-                    evidenceChannels: ["文件名/专属目录名", "正文主题"],
-                    confidence: min(0.94, 0.72 + best.1 * 0.55)
-                )
-            }
-        }
-        let titleInContent = scored.map { candidate -> ((FolderKnowledgeProfile, Double, Double, Double, Double, [String]), [String]) in
-            let matches = specificSourceNameTerms.intersection(candidate.0.weights.keys).sorted()
-            return (candidate, matches)
-        }.filter {
-            let hasEntityAnchor = $0.0.0.hyperedges.contains { edge in
-                !entityTerms.intersection(edge.members).isEmpty
-            }
-            return $0.1.count >= 2 && EvidenceRanker.allowsTopicOnlyRouting(
-                coherence: $0.0.0.coherence,
-                sampledFiles: $0.0.0.sampledFiles,
-                pathMatch: $0.0.3
-            ) && ($0.0.0.coherence >= 0.50 || $0.0.3 >= 0.12 || hasEntityAnchor)
+        let titleInContent = scored.compactMap { candidate -> ((FolderKnowledgeProfile, Double, Double, Double, Double, [String]), [String])? in
+            guard candidate.5.count >= 2 else { return nil }
+            let matches = specificSourceNameTerms.filter { candidate.0.weights[$0] != nil }
+            return matches.count >= 2 ? (candidate, matches.sorted()) : nil
         }
             .sorted {
                 if $0.1.count != $1.1.count { return $0.1.count > $1.1.count }
@@ -275,12 +329,12 @@ enum FolderKnowledgeIndex {
             if indexedTerms.count >= 2, indexedTerms.allSatisfy({
                 documentFrequency[$0, default: 0] * 2 > usable.count
             }) {
-                let supported = usable.filter { profile in
-                    profile.coherence >= 0.50 && profile.sampledFiles >= 2 &&
-                    profile.hyperedges.contains { indexedTerms.isSubset(of: $0.members) }
+                let supported = usable.filter { folder in
+                    folder.profile.coherence >= 0.50 && folder.profile.sampledFiles >= 2 &&
+                    folder.edges.contains { indexedTerms.isSubset(of: $0) }
                 }
                 guard supported.count == 1 else { return nil }
-                sharedTermDestination = supported[0].path
+                sharedTermDestination = supported[0].profile.path
             }
         }
 
@@ -289,18 +343,7 @@ enum FolderKnowledgeIndex {
         // the containing folder mixes several projects and therefore has low
         // global coherence (for example an author name plus a research topic).
         let explicitEdge = scored
-            .filter {
-                let hasEntityAnchor = $0.0.hyperedges.contains { edge in
-                    !entityTerms.intersection(edge.members).isEmpty
-                }
-                return $0.2 >= 0.12 && $0.1 >= 0.06 && $0.5.count >= 3
-                    && EvidenceRanker.allowsTopicOnlyRouting(
-                        coherence: $0.0.coherence,
-                        sampledFiles: $0.0.sampledFiles,
-                        pathMatch: $0.3
-                    )
-                    && ($0.0.coherence >= 0.50 || $0.3 >= 0.12 || hasEntityAnchor)
-            }
+            .filter { $0.2 >= 0.12 && $0.1 >= 0.06 && $0.5.count >= 3 }
             .sorted { $0.2 > $1.2 }
         if let best = explicitEdge.first {
             let secondEdge = explicitEdge.dropFirst().first?.2 ?? 0
@@ -335,15 +378,19 @@ enum FolderKnowledgeIndex {
     /// (for example economics material under `lang`) is kept in the index for
     /// auditing, but is not used as a destination until the hierarchy is fixed.
     static func hierarchyConflicts(in profiles: [FolderKnowledgeProfile]) -> [FolderHierarchyConflict] {
-        profiles.compactMap { profile in
+        var parentMatches: [String: AcademicSubjectMatch] = [:]
+        var unclassified = Set<String>()
+        return profiles.compactMap { profile in
             guard profile.sampledFiles >= 2 else { return nil }
             let child = URL(fileURLWithPath: profile.path, isDirectory: true).standardizedFileURL
             let parent = child.deletingLastPathComponent()
-            guard parent.path != child.path,
-                  let parentMatch = AcademicSubjectClassifier.classify(
-                    title: parent.lastPathComponent, body: ""
-                  )
-            else { return nil }
+            let label = parent.lastPathComponent
+            guard parent.path != child.path, !unclassified.contains(label) else { return nil }
+            guard let parentMatch = parentMatches[label] ?? AcademicSubjectClassifier.classify(title: label, body: "") else {
+                unclassified.insert(label)
+                return nil
+            }
+            parentMatches[label] = parentMatch
             let body = profile.weights.sorted { $0.value > $1.value }
                 .prefix(100).map(\.key).joined(separator: " ")
             let classifiedChild = AcademicSubjectClassifier.classify(
@@ -371,6 +418,16 @@ enum FolderKnowledgeIndex {
     ) -> FolderHierarchyConflict? {
         let path = destination.standardizedFileURL.path
         return hierarchyConflicts(in: profiles).first {
+            path == $0.childPath || path.hasPrefix($0.childPath + "/")
+        }
+    }
+
+    static func hierarchyConflict(
+        containing destination: URL,
+        prepared: Prepared
+    ) -> FolderHierarchyConflict? {
+        let path = destination.standardizedFileURL.path
+        return prepared.conflicts.first {
             path == $0.childPath || path.hasPrefix($0.childPath + "/")
         }
     }

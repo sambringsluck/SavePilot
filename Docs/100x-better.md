@@ -1,5 +1,66 @@
 # 100x better
 
+## preview.17 的三版本对照
+
+**五项任务各做一次，合计中位耗时从优化前的 3014 ms、上一版的 1517 ms 降至 807 ms。** 按各项中位数之和计算，分别提速 **3.73 倍**（95% 配对重抽样区间 3.39–4.49）和 **1.88 倍**（1.71–2.62）。给每项倍率同等权重，几何平均分别为 11.86 倍和 2.99 倍。这组任务中首次处理四份混合文件占新版合计时间约 95%。整体尚未达到 100 倍。
+
+| 离线任务，单位 ms | 优化前 preview.10 | 上一版 preview.16 | preview.17 | 相对上一版 |
+|---|---:|---:|---:|---:|
+| Mac 暖机短文本，入队至可审核 | 558.53 | 417.86 | 8.90 | 46.94× |
+| Mac 首次分析，TXT、PDF、扫描 PDF、DOCX 全部可审核 | 1226.39 | 1046.93 | 766.92 | 1.37× |
+| 跨平台普通文本 | 7.56 | 8.58 | 6.56 | 1.31× |
+| 跨平台 10 份文件、60 个已索引目录 | 845.79 | 26.92 | 12.22 | 2.20× |
+| 跨平台 400 MB 合成日志 | 375.63 | 16.71 | 12.84 | 1.30× |
+
+实验先选定这五项，再用同一台 Apple M5、macOS 26.5.1、Swift 6.3.3、Python 3.13.14 交替执行三版。原生每项 9 轮，跨平台每项 12 轮。162 次正式计时全部保留。另有 9 次跨平台预热用于记录读取量和提取次数。每项在轮次内成对重抽样 5000 次。区间描述同机波动。跨平台普通文本相对优化前的区间为 0.98–1.59 倍，尚不能确认普遍提速。[逐项结果、每轮耗时、样本顺序和源码校验值](benchmarks/preview10-vs-preview16-vs-preview17.json)
+
+Mac 从文件进入稳定队列或首次分析开始计时，到审核建议生成并记录诊断为止。暖机前已建立索引并处理一份预热文件。跨平台使用三个版本都有的桌面引擎命令，计至输出 JSON。两者均不计进程启动、文件写入等待、绘制界面、联网或人工操作。日志为重复文本，新版最多读取开头 4 MB 后抽样，未遍历全文。三个跨平台场景的进程峰值内存中位数比上一版增加约 1.9–2.1 MiB，日志场景依次为 427.07、43.52、45.38 MiB。
+
+### 目录数量和重扫
+
+以下扩展实验单独统计。每种场景 11 轮，另有 1 轮预热，每次启动新进程。引擎和整个 Python 进程各有独立计时。校验实际载入目录数和每次返回的全部字段。上一版与新版一致。对优化前版本，仅允许已知的英文作业改名差异。[各轮数据](benchmarks/preview17-portable-scale.json)
+
+| 任务 | 比较版本 | 引擎耗时 | 含 Python 启动、导入、输出、退出 |
+|---|---|---:|---:|
+| 10 份文件、120 个目录 | .10 → .17 | 3093 → 16.9 ms（183×） | 3198 → 94.0 ms（34.0×） |
+| 同一批文件和目录 | .16 → .17 | 45.4 → 16.9 ms（2.69×） | 163 → 94.0 ms（1.74×） |
+| 审核扫描 10 份文件、60 个目录 | .16 → .17 | 27.7 → 15.2 ms | 130 → 84.2 ms |
+| 审核扫描 100 份文件、500 个目录 | .16 → .17 | 1269 → 70.2 ms（18.1×） | 1362 → 140 ms（9.75×） |
+| 10 份已处理文件、60 个目录，无落盘索引 | .16 → .17 | 31.9 → 3.37 ms | 138 → 68.4 ms |
+
+已有索引、10 份已处理文件的重扫，首批 11 轮引擎中位数从 5.59 降至 3.84 ms，P95 从 8.47 增至 33.65 ms。该样本量下 P95 就是最大值。另做 [101 轮复测](benchmarks/preview17-rescan.json)，中位数从 5.34 降至 3.60 ms，P95 从 6.43 降至 4.75 ms。两次都未将已处理的原版本重新列入待确认队列。
+
+### 归档质量与风险
+
+- 固定回归集的 Mac 首选目录判对数依次为 16、35、35（共 35 例），跨平台为 19、30、32（共 32 例）。正序和倒序结果相同。开发时已知这两个跨平台漏判。新版在普通证据不足时，用已填写的出行字段识别登机牌，用具体实现细节识别代码评审。
+- 另在规则冻结前留出 [20 个中英文易混淆样本](../CrossPlatform/tests/fixtures/travel-code-boundaries.json)，在空归档根目录首次评估后未据此调参。相对上一版，判对数从 10 升至 18，漏归从 9 减至 1，误归仍有 1 例。提到辅助方法和导入语句的代码评审被留在原位，包含 class 和 function 的消防规范评审被误归代码。已有目录里若有大量近似模板，历史相似度仍可能改变结果。[全部预测](benchmarks/preview16-vs-preview17-boundaries.json)
+- Mac 研究项目与讲义回放两版均为 40/40，手动纠正记忆 12/12，新版迁移 12/12。这些条件重复使用相同 PDF。另测 16 份混合格式文件，两版均为 16/16。将 6 张图片各做 3 种清晰度，两版均为 10/18。极低清的 6 张均归入图片，另有 2 张应保留原位的图片误归。两版的目的地、建议名称、词汇恢复率在这两组格式测试中逐例一致。[分项记录](benchmarks/preview16-vs-preview17-replays.json)
+- 以上均为合成数据和内置离线引擎。实际使用中，扫描件质量、项目目录结构、手动纠正记录和模型选择都会影响结果。每次移动或改名仍需用户确认。
+
+### 实现与复测
+
+单独测量 Mac 文件关系检索，在 128 份预提取的文档中发起 32 次查询，含第一次构建缓存的费用。7 轮交替回放中，主题与关联文件数量均匹配，耗时中位数从上一版 14.27 秒降至 0.55 秒（25.9 倍）。这项测试不计文件读取和界面，未并入前五项。[逐轮结果](benchmarks/preview16-vs-preview17-replays.json)
+
+Mac 直接读取可用文本，扫描 PDF 仍走高精度 OCR，省去未使用的图片分类、人脸与条码检测。相同文件的分类、命名和新建目录判断共享证据。文件夹索引刷新会使预计算的向量失效。关系图在确认一项后保留其他连接，文档内容变化时重新计算相关特征。跨平台版只对可能影响结果的候选做目录校验，同时保留次选的分差判断。重扫时首次发现待审核文件才加载索引。
+
+以下命令在 preview.17 仓库根目录运行，按一个基线与当前工作树复测。换用 `v1.2.0-preview.10` 可对照优化前版本。原始三方实验使用交替顺序，单独复测时耗时会波动。Mac 需要 Swift、PyMuPDF、Pillow 和 python-docx，另需本地 Git 历史包含两版基线。
+
+```bash
+zsh Scripts/run-self-test.sh
+zsh Scripts/run-cross-platform-tests.sh
+zsh Scripts/run-destination-eval.sh test
+python3 Scripts/benchmark-native-review.py --baseline v1.2.0-preview.16 --pairs 9
+python3 Scripts/benchmark-portable.py --baseline v1.2.0-preview.16 --rounds 12 --large-mb 400
+python3 Scripts/benchmark-portable-scale.py --rounds 11
+python3 Scripts/benchmark-portable-scale.py --rounds 101 --cases handled_60
+python3 Scripts/evaluate-portable-destinations.py --baseline v1.2.0-preview.16
+python3 Scripts/evaluate-portable-destinations.py --baseline v1.2.0-preview.16 --fixtures CrossPlatform/tests/fixtures/travel-code-boundaries.json
+python3 Scripts/benchmark-research-routing.py --baseline v1.2.0-preview.16
+python3 Scripts/evaluate-file-formats.py --baseline v1.2.0-preview.16
+python3 Scripts/evaluate-file-formats.py --baseline v1.2.0-preview.16 --ocr-stress
+python3 Scripts/benchmark-relationship-graph.py --baseline v1.2.0-preview.16 --peer-queries --count 128 --repeats 7
+```
+
 ## preview.10 与 preview.15 的桌面对照
 
 以优化前标签 `v1.2.0-preview.10` 为基线，分别运行同一组离线样本和配对计时。原生审核从文件进入稳定队列计到最后一条决定可读。跨平台批量扫描含 10 份文件和 60 个已建索引的目录。400 MB 合成日志使用重复文本构造，内存按进程峰值 RSS 计算。原生计时取 7 对中位数，跨平台取 11 对中位数。完整数据包含个案、每轮耗时和平台信息。[本轮原始结果](benchmarks/preview10-vs-preview15.json)

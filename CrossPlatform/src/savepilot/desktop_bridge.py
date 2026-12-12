@@ -3,10 +3,10 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
+import os
 import shutil
+import stat
 import sys
-import urllib.error
-import urllib.request
 from contextlib import nullcontext
 from dataclasses import asdict
 from pathlib import Path
@@ -51,7 +51,7 @@ def _suggestion_payload(path: Path, roots: list[Path], profiles=None) -> dict[st
 def command_analyze(args: argparse.Namespace) -> int:
     path = Path(args.file).expanduser().resolve()
     if args.review:
-        result = _review_payload(path, _roots(args.root)) if path.is_file() else None
+        result = _review_payload(path, lambda: _suggestion_payload(path, _roots(args.root))) if path.is_file() else None
         _write(result)
     else:
         if not path.is_file():
@@ -60,9 +60,9 @@ def command_analyze(args: argparse.Namespace) -> int:
     return 0
 
 
-def _review_payload(path: Path, roots, profiles=None, lookup=review_store.handled):
+def _review_payload(path: Path, analyze, lookup=review_store.handled):
     try:
-        pending = review_store.analyze_pending(path, lambda: _suggestion_payload(path, roots, profiles), lookup)
+        pending = review_store.analyze_pending(path, analyze, lookup)
     except FileNotFoundError:
         return None
     if pending is None:
@@ -73,30 +73,36 @@ def _review_payload(path: Path, roots, profiles=None, lookup=review_store.handle
 
 def command_scan(args: argparse.Namespace) -> int:
     roots = _roots(args.root)
-    profiles = profiles_for_roots(roots)
-    candidates: list[Path] = []
+    profiles = None
+
+    def analyze(path: Path):
+        # Scans with no new revisions don't need to load or build a folder index.
+        nonlocal profiles
+        if profiles is None:
+            profiles = profiles_for_roots(roots)
+        return _suggestion_payload(path, roots, profiles)
+
+    candidates: dict[Path, int] = {}
     for watched in _roots(args.watch):
         try:
-            candidates.extend(
-                item for item in watched.iterdir()
-                if item.is_file() and not item.name.startswith(".")
-            )
+            with os.scandir(watched) as entries:
+                for item in entries:
+                    if item.name.startswith("."):
+                        continue
+                    try:
+                        info = item.stat()
+                    except OSError:
+                        continue
+                    if stat.S_ISREG(info.st_mode):
+                        candidates[Path(item.path)] = info.st_mtime_ns
         except OSError:
             continue
-    def modified_at(item: Path) -> int:
-        try:
-            return item.stat().st_mtime_ns
-        except OSError:
-            return 0
-
-    candidates.sort(key=modified_at, reverse=True)
     payload = []
     remaining = max(1, args.limit)
     with review_store.receipt_reader() if args.review else nullcontext() as lookup:
-        for path in dict.fromkeys(candidates):
+        for path in sorted(candidates, key=candidates.get, reverse=True):
             try:
-                suggestion = (_review_payload(path, roots, profiles, lookup) if args.review else
-                              _suggestion_payload(path, roots, profiles))
+                suggestion = _review_payload(path, lambda: analyze(path), lookup) if args.review else analyze(path)
                 if suggestion is None:
                     # An item kept in another app may still be visible in this window.
                     stamp = review_store.revision(path)
@@ -145,6 +151,8 @@ def command_keep(args: argparse.Namespace) -> int:
 
 
 def _ollama_status() -> dict[str, object]:
+    import urllib.request
+
     request = urllib.request.Request("http://127.0.0.1:11434/api/tags")
     try:
         with urllib.request.urlopen(request, timeout=0.8) as response:

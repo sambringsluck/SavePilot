@@ -255,7 +255,8 @@ enum AcademicSubjectClassifier {
     private struct Evidence {
         let text: String
         let words: Set<String>
-        let phrases: String
+        private let textBytes: Data
+        private let phraseBytes: Data
 
         // Avoid splitting within accented words while accepting Chinese and
         // English terms side by side in course notes.
@@ -277,15 +278,19 @@ enum AcademicSubjectClassifier {
                 if let singular = AcademicSubjectClassifier.pluralKeywords[word] { allWords.insert(singular) }
             }
             words = allWords
-            phrases = " " + tokens.joined(separator: " ") + " "
+            // The vocabulary contains fixed, normalized literals. Reuse the
+            // UTF-8 sample for all substring searches instead of bridging
+            // and comparing an entire long document for each keyword.
+            textBytes = Data(text.precomposedStringWithCanonicalMapping.utf8)
+            phraseBytes = Data((" " + tokens.joined(separator: " ") + " ").utf8)
         }
 
         func contains(_ signal: String, allowPhrasePlural: Bool = false) -> Bool {
-            if !signal.utf8.allSatisfy({ $0 < 128 }) { return text.contains(signal) }
+            if !signal.utf8.allSatisfy({ $0 < 128 }) { return textBytes.range(of: Data(signal.utf8)) != nil }
             if signal.contains(" ") {
-                if phrases.contains(" " + signal + " ") { return true }
+                if phraseBytes.range(of: Data((" " + signal + " ").utf8)) != nil { return true }
                 // The countable compound keywords currently use regular -s.
-                return allowPhrasePlural && phrases.contains(" " + signal + "s ")
+                return allowPhrasePlural && phraseBytes.range(of: Data((" " + signal + "s ").utf8)) != nil
             }
             return words.contains(signal)
         }

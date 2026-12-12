@@ -99,12 +99,16 @@ enum DocumentRelationshipEngine {
         // It may identify a directory project only when the directory title
         // itself says SAT/PSAT and sampled contents confirm exam material.
         let satTitle = !titleTokens.intersection(["sat", "psat"]).isEmpty
-        let satExamSignals = ["question bank", "practice test", "college board", "题库", "真题", "module", "psat"]
-            .filter { contains($0, in: text) }.count
-        if satTitle, satExamSignals >= 2 { return "SAT备考研究" }
-        return signatures.first(where: {
-            $0.matches(matchedGroups($0, in: text))
-        })?.folderName
+        if satTitle {
+            let satExamSignals = ["question bank", "practice test", "college board", "题库", "真题", "module", "psat"]
+                .filter { contains($0, in: text) }.count
+            if satExamSignals >= 2 { return "SAT备考研究" }
+        }
+        let hits = SignatureHits(text)
+        for (signature, groups) in zip(signatures, hits.terms) {
+            if signature.matches(groups.indices.filter { !groups[$0].isEmpty }) { return signature.folderName }
+        }
+        return nil
     }
 
     static func compare(
@@ -210,6 +214,27 @@ enum DocumentRelationshipEngine {
         )
     }
 
+    /// Reuse only the peer signature, never the decision. A replacement at the
+    /// same path invalidates the entry when any of its inputs changes.
+    final class SignatureCache {
+        private var entries: [String: (content: ExtractedContent, hits: SignatureHits)] = [:]
+
+        fileprivate func hits(for path: String, content: ExtractedContent) -> SignatureHits {
+            if let entry = entries[path], entry.content.text == content.text,
+               entry.content.summary == content.summary, entry.content.entities == content.entities {
+                return entry.hits
+            }
+            let url = URL(fileURLWithPath: path, isDirectory: false)
+            let hits = SignatureHits(normalizedText(url: url, content: content))
+            entries[path] = (content, hits)
+            return hits
+        }
+
+        func restrict(to corpus: [String: ExtractedContent]) {
+            entries = entries.filter { corpus[$0.key] != nil }
+        }
+    }
+
     /// Resolve a structured project relation against the already extracted
     /// corpus before a suggestion is shown. This prevents a weak directory
     /// match from flashing first and being corrected only after its peer is
@@ -217,17 +242,18 @@ enum DocumentRelationshipEngine {
     static func namedRecommendation(
         for source: URL,
         content: ExtractedContent,
-        corpus: [String: ExtractedContent]
+        corpus: [String: ExtractedContent],
+        cache: SignatureCache = SignatureCache()
     ) -> NamedDocumentGroupRecommendation? {
         var matches: [String: [(name: String, score: Double)]] = [:]
         let sourcePath = source.standardizedFileURL.path
         let sourceHits = SignatureHits(normalizedText(url: source, content: content))
         guard sourceHits.canMatch else { return nil }
         for (path, peerContent) in corpus where path != sourcePath {
-            let peerURL = URL(fileURLWithPath: path)
-            let peerHits = SignatureHits(normalizedText(url: peerURL, content: peerContent))
+            let peerHits = cache.hits(for: path, content: peerContent)
             guard let relation = namedRelation(sourceHits, peerHits),
                   let topic = relation.topicName, relation.score >= 0.80 else { continue }
+            let peerURL = URL(fileURLWithPath: path, isDirectory: false)
             matches[topic, default: []].append((peerURL.deletingPathExtension().lastPathComponent, relation.score))
         }
         let ranked = matches.map { topic, peers in
@@ -256,12 +282,6 @@ enum DocumentRelationshipEngine {
     private static func normalizedText(url: URL, content: ExtractedContent) -> String {
         "\(url.deletingPathExtension().lastPathComponent) \(content.summary) \(content.entities.joined(separator: " ")) \(String(content.text.prefix(12_000)))"
             .lowercased()
-    }
-
-    private static func matchedGroups(_ signature: TopicSignature, in text: String) -> Set<Int> {
-        Set(signature.conceptGroups.indices.filter { index in
-            signature.conceptGroups[index].contains { contains($0, in: text) }
-        })
     }
 
     private static func contains(_ signal: String, in text: String) -> Bool {
@@ -301,8 +321,8 @@ enum DocumentRelationshipEngine {
     ]
 }
 
-/// Positive edges and their node features survive queue appends. A changed,
-/// reordered or removed suffix is rebuilt from the first differing input.
+/// Appends and confirmed removals preserve unaffected edges. Reordering
+/// or replacing content rebuilds the suffix from the first differing input.
 final class RelationshipGraphCache {
     typealias Edge = (left: Int, right: Int, relation: DocumentRelationship)
     private struct Node {
@@ -321,7 +341,13 @@ final class RelationshipGraphCache {
 
     func discard(from source: URL) {
         guard let index = nodes.firstIndex(where: { $0.source == source }) else { return }
-        discardSuffix(from: index)
+        nodes.remove(at: index)
+        edges = edges.compactMap { edge in
+            guard edge.left != index, edge.right != index else { return nil }
+            let left = edge.left > index ? edge.left - 1 : edge.left
+            let right = edge.right > index ? edge.right - 1 : edge.right
+            return (left, right, edge.relation)
+        }
     }
 
     private func discardSuffix(from index: Int) {
@@ -402,7 +428,8 @@ enum RelatedFileConsensus {
                    original.reason.contains("“\(folderName)”") {
                     continue
                 }
-                let otherNames = peerNames.filter { $0 != original.source.deletingPathExtension().lastPathComponent }
+                let name = original.source.deletingPathExtension().lastPathComponent
+                let otherNames = peerNames.lazy.filter { $0 != name }
                 result[index] = FileSuggestion(
                     id: original.id,
                     source: original.source,

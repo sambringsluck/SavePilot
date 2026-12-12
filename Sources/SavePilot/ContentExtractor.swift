@@ -1,3 +1,4 @@
+import CoreServices
 import Foundation
 import UniformTypeIdentifiers
 
@@ -21,18 +22,19 @@ enum SensitiveContentSanitizer {
         (#"\bsk-[A-Za-z0-9_-]{12,}\b"#, "[REDACTED_API_KEY]")
     ]
 
+    private static let patterns = replacements.map { (try! NSRegularExpression(pattern: $0.pattern), $0.template) }
+
     static func sanitize(_ value: String) -> Result {
         var output = value
         var detected = false
-        for replacement in replacements {
-            guard let regex = try? NSRegularExpression(pattern: replacement.pattern) else { continue }
+        for (regex, template) in patterns {
             let range = NSRange(output.startIndex..<output.endIndex, in: output)
             if regex.firstMatch(in: output, range: range) != nil {
                 detected = true
                 output = regex.stringByReplacingMatches(
                     in: output,
                     range: range,
-                    withTemplate: replacement.template
+                    withTemplate: template
                 )
             }
         }
@@ -107,19 +109,25 @@ enum ContentExtractor {
             kind = "音视频"
         }
 
-        if let spotlight = spotlightText(url), !spotlight.isEmpty {
+        // The text reader already has the source. OCR on a rendered text thumbnail
+        // can duplicate the body, even introducing words from the preview icon.
+        let directlyReadable = textExtensions.contains(ext) && ext != "rtf"
+            && textParts.first.map { text in
+                !text.contains("\u{FFFD}") && !text.utf8.contains(0) && text.contains { !$0.isWhitespace }
+            } == true
+        if !directlyReadable, let spotlight = spotlightText(url), !spotlight.isEmpty {
             textParts.append(spotlight)
             signals.append("Spotlight索引")
         }
 
-        if textParts.joined().count < 80,
+        if !directlyReadable, textParts.lazy.flatMap({ $0 }).prefix(80).count < 80,
            let preview = await AdvancedExtractors.analyzeQuickLookPreview(at: url) {
             if !preview.text.isEmpty { textParts.append(preview.text) }
             if !preview.labels.isEmpty { textParts.append("视觉标签: " + preview.labels.joined(separator: ", ")) }
             signals.append("Quick Look预览分析")
         }
 
-        if let fileDescription = fileTypeDescription(url) {
+        if textParts.isEmpty, let fileDescription = fileTypeDescription(url) {
             metadata["文件特征"] = fileDescription
         }
 
@@ -178,27 +186,25 @@ enum ContentExtractor {
     }
 
     static func representativeText(_ value: String, limit: Int = 20_000) -> String {
-        guard value.count > limit else { return value }
+        let count = value.count
+        guard count > limit else { return value }
         // Leave room for segment delimiters so final bounding never truncates the tail sample.
         let windows = [(0.00, 5_200), (0.25, 3_400), (0.50, 3_800), (0.75, 3_400), (1.00, 3_400)]
-        let count = value.count
         let parts = windows.map { position, length -> String in
             let desiredStart = position == 1.0
                 ? max(0, count - length)
                 : min(max(0, Int(Double(count - length) * position)), count - length)
             let start = value.index(value.startIndex, offsetBy: desiredStart)
-            let end = value.index(start, offsetBy: min(length, value.distance(from: start, to: value.endIndex)))
+            let end = value.index(start, offsetBy: min(length, count - desiredStart))
             return String(value[start..<end])
         }
         return parts.joined(separator: "\n\n")
     }
 
     private static func spotlightText(_ url: URL) -> String? {
-        run("/usr/bin/mdls", arguments: ["-raw", "-name", "kMDItemTextContent", url.path])
-            .flatMap { value in
-                let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
-                return trimmed == "(null)" ? nil : trimmed
-            }
+        guard let item = MDItemCreateWithURL(nil, url as CFURL),
+              let value = MDItemCopyAttribute(item, kMDItemTextContent) as? String else { return nil }
+        return value.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     private static func fileTypeDescription(_ url: URL) -> String? {
@@ -223,7 +229,7 @@ enum ContentExtractor {
         process.arguments = arguments
         let pipe = Pipe()
         process.standardOutput = pipe
-        process.standardError = Pipe()
+        process.standardError = FileHandle.nullDevice
         do {
             try process.run()
             let data = pipe.fileHandleForReading.readDataToEndOfFile()

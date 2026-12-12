@@ -8,13 +8,15 @@ struct StrongContentIntent: Sendable {
 }
 
 struct SuggestionEngine {
-    struct Category {
+    struct Category: Sendable {
         let folder: String
         let aliases: [String]
         let keywords: [String]
+
+        var description: String { ([folder] + aliases + keywords).joined(separator: " ") }
     }
 
-    private let categories: [Category] = [
+    private static let categories: [Category] = [
         .init(folder: "敏感资料", aliases: ["credentials", "secrets", "private credentials", "凭证", "密码", "密钥"], keywords: ["password", "access token", "session token", "api key", "client secret", "authorization", "密码", "令牌", "密钥", "凭证"]),
         .init(folder: "工作", aliases: ["work", "business", "office", "interview", "resume", "cv", "项目", "客户", "面试", "简历"], keywords: ["project", "meeting", "report", "proposal", "client", "interview", "resume", "工作", "会议", "报告", "方案", "客户", "面试", "简历"]),
         .init(folder: "财务", aliases: ["finance", "financial", "money", "bank", "portfolio", "税务", "金融", "投资"], keywords: ["bank", "statement", "tax", "budget", "finance", "financial", "invoice", "portfolio", "investment", "stock", "bond", "银行", "税", "预算", "账单", "发票", "金融", "投资", "股票", "债券", "资产配置"]),
@@ -34,23 +36,59 @@ struct SuggestionEngine {
         .init(folder: "待整理", aliases: ["inbox", "unsorted", "review"], keywords: [])
     ]
 
+    private static let contentCategories = categories.dropLast().filter {
+        !["截图", "图片", "代码", "安装包", "压缩包", "音视频"].contains($0.folder)
+    }
+
+    /// The live queue consults the same document for memory, topic creation
+    /// and final routing. Keep these results local to one file and profile.
+    struct Analysis: Sendable {
+        let academic: AcademicSubjectMatch?
+        let intent: StrongContentIntent?
+        let strongTitle: String?
+        let submission: ResearchSubmission?
+        let stableFolder: String?
+        fileprivate let category: Category
+        fileprivate let evidence: Signals
+
+        var topic: String { intent?.folderName ?? academic?.folderName ?? category.folder }
+    }
+
+    func analyze(source: URL, content: ExtractedContent, profile: UserProfileSnapshot? = nil) -> Analysis {
+        let academic = specificTopicMatch(for: source, content: content, profile: profile)
+        let intent = strongContentIntent(for: source, content: content)
+        let title = strongTitleCategoryName(for: source)
+        let submission = intent == nil ? ResearchSubmission(source: source, text: content.text) : nil
+        let evidence = Signals("\(source.lastPathComponent) \(content.text)")
+        // A submission bypasses generic category scoring and new-folder creation.
+        let category = intent.flatMap { intent in
+            Self.categories.first { $0.folder == intent.folderName }
+        } ?? (submission == nil ? bestCategory(for: source, evidence: evidence, strongTitle: title) : Self.categories.last!)
+        let stableFolder = submission == nil ? stableNewFolderName(
+            for: source, content: content, intent: intent, strongTitle: title, academic: academic
+        ) : nil
+        return Analysis(academic: academic, intent: intent, strongTitle: title, submission: submission,
+                        stableFolder: stableFolder, category: category, evidence: evidence)
+    }
+
     func suggest(
         for source: URL,
         content: ExtractedContent,
         roots: [URL],
         excludingFolders: Set<String> = [],
         allowCreatingFolder: Bool = false,
-        profile: UserProfileSnapshot? = nil
+        profile: UserProfileSnapshot? = nil,
+        analysis: Analysis? = nil
     ) -> FileSuggestion {
-        let evidence = "\(source.lastPathComponent) \(content.text)".lowercased()
+        let analysis = analysis ?? analyze(source: source, content: content, profile: profile)
         // Folder-name routing uses the filename only. Automatically extracted
         // entities are intentionally excluded: generic entities such as
         // “model”, “article” or “student” caused unrelated template folders to
         // win with misleading confidence.
         let retrievalEvidence = source.deletingPathExtension().lastPathComponent.lowercased()
-        let contentIntent = strongContentIntent(for: source, content: content)
+        let contentIntent = analysis.intent
         let existingFolders = discoverFolders(in: roots, excludingFolders: excludingFolders)
-        if contentIntent == nil, let submission = ResearchSubmission(source: source, text: content.text) {
+        if let submission = analysis.submission {
             let folder = submission.matchingFolder(in: existingFolders)
             let reason = folder.map { "识别为项目研究交付件，文件名中的项目标识与已有目录“\($0.lastPathComponent)”相符。" }
                 ?? "识别为项目研究交付件，尚无唯一匹配的项目目录。建议暂时保留原位，可手动指定归档位置。"
@@ -59,13 +97,9 @@ struct SuggestionEngine {
                                   reason: reason, summary: content.summary, confidence: folder == nil ? 0.5 : 0.85,
                                   createsFolder: false, detectedAt: Date())
         }
-        let category = contentIntent.flatMap { intent in
-            categories.first(where: { $0.folder == intent.folderName })
-        } ?? bestCategory(for: source, evidence: evidence)
-        let strongTitleCategory = strongTitleCategoryName(for: source)
-        let academic = contentIntent == nil && (strongTitleCategory == nil || strongTitleCategory == "学习")
-            ? AcademicSubjectClassifier.classify(source: source, content: content, profile: profile)
-            : nil
+        let category = analysis.category
+        let academic = contentIntent == nil && (analysis.strongTitle == nil || analysis.strongTitle == "学习")
+            ? analysis.academic : nil
         // An identifiable document purpose (such as a receipt for course books)
         // constrains both the category and eligible fallback destinations.
         let eligibleFolders = existingFolders.filter { folder in
@@ -118,12 +152,9 @@ struct SuggestionEngine {
             reason = "现有目录中没有足够可靠的匹配，建议暂时保留原位；可直接修改目标路径来教会我（\(content.kind)）"
         }
 
-        let confidence = max(
-            contentIntent?.confidence ?? 0,
-            max(
-                confidenceFor(category: category, evidence: evidence, matchedExisting: existing != nil),
-                academic?.confidence ?? 0
-            )
+        let confidence = confidenceFor(
+            category: category, evidence: analysis.evidence, matchedExisting: existing != nil,
+            minimum: max(contentIntent?.confidence ?? 0, academic?.confidence ?? 0)
         )
         return FileSuggestion(
             id: UUID(),
@@ -145,7 +176,8 @@ struct SuggestionEngine {
         if let academic = AcademicSubjectClassifier.classify(source: source, content: content, profile: profile) {
             return academic.folderName
         }
-        return bestCategory(for: source, evidence: "\(source.lastPathComponent) \(content.text)".lowercased()).folder
+        return bestCategory(for: source, evidence: Signals("\(source.lastPathComponent) \(content.text)"),
+                            strongTitle: strongTitleCategoryName(for: source)).folder
     }
 
     func specificTopicMatch(
@@ -159,11 +191,9 @@ struct SuggestionEngine {
     func strongTitleCategoryName(for source: URL) -> String? {
         let title = source.deletingPathExtension().lastPathComponent.lowercased()
         if isHomeworkTitle(title) { return "学习" }
-        let contentCategories = categories.dropLast().filter {
-            !["截图", "图片", "代码", "安装包", "压缩包", "音视频"].contains($0.folder)
-        }
-        let matches = contentCategories.compactMap { category -> (Category, Int)? in
-            let count = directTitleSignals(for: category).filter { containsSignal($0, in: title) }.count
+        let titleSignals = Signals(title)
+        let matches = Self.contentCategories.compactMap { category -> (Category, Int)? in
+            let count = directTitleSignals(for: category).filter { titleSignals.contains($0) }.count
             return count > 0 ? (category, count) : nil
         }.sorted { $0.1 > $1.1 }
         guard let best = matches.first,
@@ -179,7 +209,7 @@ struct SuggestionEngine {
                 AcademicSubjectClassifier.folderLabel(component, matchesSubject: name)
             }
         }
-        guard let category = categories.first(where: { $0.folder == name }) else { return false }
+        guard let category = Self.categories.first(where: { $0.folder == name }) else { return false }
         return destination.pathComponents.suffix(2).contains { component in
             let normalized = component.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
             if category.folder.contains(where: { !$0.isASCII }),
@@ -234,7 +264,7 @@ struct SuggestionEngine {
                 evidence: ["检测到已脱敏的账号凭证或会话令牌"]
             )
         }
-        let evidence = "\(content.summary) \(String(content.text.prefix(8_000)))".lowercased()
+        let evidence = Signals("\(content.summary) \(String(content.text.prefix(8_000)))")
         let descriptors: [(folder: String, terms: [String], minimum: Int)] = [
             ("合同与法律", ["agreement", "contract", "parties", "signature", "legal terms", "合同", "协议", "签署", "当事人"], 3),
             ("医疗", ["diagnosis", "patient", "hospital", "prescription", "medical record", "诊断", "患者", "医院", "处方", "病历"], 3),
@@ -242,7 +272,7 @@ struct SuggestionEngine {
             ("旅行", ["itinerary", "flight", "hotel", "booking", "visa", "行程", "航班", "酒店", "预订", "签证"], 4)
         ]
         let ranked = descriptors.map { descriptor in
-            (descriptor, descriptor.terms.filter { containsSignal($0, in: evidence) })
+            (descriptor, descriptor.terms.filter { evidence.contains($0) })
         }.sorted { $0.1.count > $1.1.count }
         guard let best = ranked.first,
               best.1.count >= best.0.minimum,
@@ -264,31 +294,37 @@ struct SuggestionEngine {
         content: ExtractedContent,
         profile: UserProfileSnapshot? = nil
     ) -> String? {
-        if let intent = strongContentIntent(for: source, content: content) {
-            return intent.folderName
-        }
-        let evidence = "\(source.lastPathComponent) \(content.summary) \(content.entities.joined(separator: " ")) \(String(content.text.prefix(4_000)))".lowercased()
+        stableNewFolderName(
+            for: source, content: content,
+            intent: strongContentIntent(for: source, content: content),
+            strongTitle: strongTitleCategoryName(for: source),
+            academic: specificTopicMatch(for: source, content: content, profile: profile)
+        )
+    }
+
+    private func stableNewFolderName(
+        for source: URL, content: ExtractedContent, intent: StrongContentIntent?,
+        strongTitle: String?, academic: AcademicSubjectMatch?
+    ) -> String? {
+        if let intent { return intent.folderName }
+        if let strongTitle, strongTitle != "学习" { return strongTitle }
+        if let academic { return academic.folderName }
         let title = source.deletingPathExtension().lastPathComponent.lowercased()
-        if let strongTitle = strongTitleCategoryName(for: source), strongTitle != "学习" {
-            return strongTitle
-        }
-        if let academic = AcademicSubjectClassifier.classify(source: source, content: content, profile: profile) {
-            return academic.folderName
-        }
         if isHomeworkTitle(title) { return "学习" }
-        let category = bestCategory(for: source, evidence: evidence)
+        let evidence = Signals("\(source.lastPathComponent) \(content.summary) \(content.entities.joined(separator: " ")) \(String(content.text.prefix(4_000)))")
+        let category = bestCategory(for: source, evidence: evidence, strongTitle: strongTitle, forCreation: true)
         guard category.folder != "待整理" else { return nil }
 
         let formatCategories: Set<String> = ["截图", "图片", "代码", "安装包", "压缩包", "音视频"]
         if formatCategories.contains(category.folder) { return category.folder }
 
-        let titleSignals = directTitleSignals(for: category)
-        if titleSignals.contains(where: { containsSignal($0, in: title) }) {
+        let titleSignals = Signals(title)
+        if directTitleSignals(for: category).contains(where: { titleSignals.contains($0) }) {
             return category.folder
         }
-        let bodyHits = Set(category.keywords.filter { containsSignal($0, in: evidence) })
-        let anchors = strongAnchors[category.folder] ?? category.keywords
-        let anchorHits = anchors.filter { containsSignal($0, in: evidence) }
+        let bodyHits = Set(category.keywords.filter { evidence.contains($0) })
+        let anchors = Self.strongAnchors[category.folder] ?? category.keywords
+        let anchorHits = anchors.filter { evidence.contains($0) }
         let requiredHits = ["工作", "学习", "个人"].contains(category.folder) ? 3 : 2
         return bodyHits.count >= requiredHits && !anchorHits.isEmpty ? category.folder : nil
     }
@@ -300,18 +336,20 @@ struct SuggestionEngine {
             return true
         }
         let evidence = "\(source.lastPathComponent) \(content.summary) \(String(content.text.prefix(1_200)))".lowercased()
-        let category = bestCategory(for: source, evidence: evidence)
+        let category = bestCategory(for: source, evidence: Signals(evidence), strongTitle: strongTitleCategoryName(for: source))
         if folderNameMatches(category: category, folder: destination) { return true }
 
-        let titleTerms = tokens(source.deletingPathExtension().lastPathComponent).filter { $0.count >= 3 }
-        let pathTerms = tokens(destination.pathComponents.suffix(2).joined(separator: " "))
+        let titleTerms = Self.tokens(source.deletingPathExtension().lastPathComponent).filter { $0.count >= 3 }
+        let pathTerms = Self.tokens(destination.pathComponents.suffix(2).joined(separator: " "))
         if !titleTerms.intersection(pathTerms).isEmpty { return true }
 
         let target = destination.pathComponents.suffix(2).joined(separator: " ")
         return semanticSimilarity(evidence: String(evidence.prefix(420)), target: target) >= 0.64
     }
 
-    private func bestCategory(for source: URL, evidence: String) -> Category {
+    private func bestCategory(
+        for source: URL, evidence: Signals, strongTitle: String?, forCreation: Bool = false
+    ) -> Category {
         let ext = source.pathExtension.lowercased()
         let forced: String?
         switch ext {
@@ -323,55 +361,53 @@ struct SuggestionEngine {
         case "swift", "py", "js", "ts", "go", "rs", "java", "c", "cpp", "h", "hpp": forced = "代码"
         default: forced = nil
         }
-        if let forced, let category = categories.first(where: { $0.folder == forced }) {
+        if let forced, let category = Self.categories.first(where: { $0.folder == forced }) {
             return category
         }
 
-        let contentCategories = categories.dropLast().filter {
-            !["截图", "图片", "代码", "安装包", "压缩包", "音视频"].contains($0.folder)
-        }
-        let title = source.deletingPathExtension().lastPathComponent.lowercased()
-        if let strongTitle = strongTitleCategoryName(for: source),
-           let category = categories.first(where: { $0.folder == strongTitle }) {
+        let title = Signals(source.deletingPathExtension().lastPathComponent)
+        if let strongTitle,
+           let category = Self.categories.first(where: { $0.folder == strongTitle }) {
             return category
         }
 
-        let keywordRanked = contentCategories.map { category in
+        let keywordRanked = Self.contentCategories.map { category in
             (category, Double(score(category: category, evidence: evidence)))
         }.sorted { $0.1 > $1.1 }
         if let best = keywordRanked.first {
             let titleHasDirectSignal = directTitleSignals(for: best.0).contains {
-                containsSignal($0, in: title)
+                title.contains($0)
             }
             if best.1 >= 4 || (best.1 >= 2 && titleHasDirectSignal) { return best.0 }
         }
 
-        let semanticRanked = contentCategories.map { category in
-            (category, semanticSimilarity(
-                evidence: String(evidence.prefix(360)),
-                target: ([category.folder] + category.aliases + category.keywords).joined(separator: " ")
-            ))
-        }.sorted { $0.1 > $1.1 }
-        guard let best = semanticRanked.first else { return categories.last! }
+        // A new generic folder needs two keywords (already handled above)
+        // or a direct title anchor. A semantic score cannot satisfy either.
+        if forCreation, !Self.contentCategories.contains(where: { category in
+            directTitleSignals(for: category).contains { title.contains($0) }
+        }) { return Self.categories.last! }
+
+        let semanticRanked = rankCategories(for: String(evidence.text.prefix(360)))
+        guard let best = semanticRanked.first else { return Self.categories.last! }
         let second = semanticRanked.dropFirst().first?.1 ?? 0
         guard best.1 >= 0.64, best.1 - second >= 0.06 else {
-            return categories.last!
+            return Self.categories.last!
         }
         return best.0
     }
 
-    private func score(category: Category, evidence: String) -> Int {
+    private func score(category: Category, evidence: Signals) -> Int {
         category.keywords.reduce(0) { score, keyword in
-            score + (containsSignal(keyword, in: evidence) ? 2 : 0)
+            score + (evidence.contains(keyword) ? 2 : 0)
         }
     }
 
     private func bestExistingFolder(category: Category, evidence: String, folders: [URL], sourceExtension: String) -> URL? {
+        let evidenceTokens = Self.tokens(evidence)
         let lexicalRanked = folders.map { folder -> (URL, Int) in
             let folderName = folder.lastPathComponent.lowercased()
             var value = 0
-            let folderTokens = tokens(folder.lastPathComponent)
-            let evidenceTokens = tokens(evidence)
+            let folderTokens = Self.tokens(folder.lastPathComponent)
             let folderOverlap = folderTokens.intersection(evidenceTokens).count
             let genericTechnical = isGenericTechnicalFolder(folder)
             if !genericTechnical {
@@ -382,23 +418,26 @@ struct SuggestionEngine {
                 // A folder called “images”, “data” or “output” belongs to its
                 // parent project; it is never a global destination merely
                 // because the incoming file is an image or data file.
-                let contextTerms = tokens(folder.pathComponents.suffix(2).joined(separator: " "))
+                let contextTerms = Self.tokens(folder.pathComponents.suffix(2).joined(separator: " "))
                     .subtracting(folderTokens)
                 let contextOverlap = contextTerms.intersection(evidenceTokens).count
                 value += contextOverlap * 8
             }
-            let residentTokens = residentFileTokens(in: folder)
-            let residentOverlap = residentTokens.intersection(evidenceTokens).count
-            // Existing filenames may strengthen an already explainable folder
-            // name match, but never select a folder by themselves.
-            if folderOverlap > 0, residentOverlap >= 2 { value += residentOverlap * 2 }
-            let extensions = residentExtensions(in: folder)
-            if extensions.sampleCount >= 8,
-               !sourceExtension.isEmpty,
-               !extensions.values.contains(sourceExtension) {
-                value -= 5
+            // Neither extension preferences nor resident filenames can
+            // promote a folder with no lexical support to the threshold.
+            guard value >= 4 || folderOverlap > 0 else { return (folder, value) }
+            let sample = residentSample(in: folder)
+            if folderOverlap > 0 {
+                let names = sample.map { $0.deletingPathExtension().lastPathComponent + " " + $0.pathExtension }
+                let overlap = Self.tokens(names.joined(separator: " ")).intersection(evidenceTokens).count
+                if overlap >= 2 { value += overlap * 2 }
             }
-            if genericTechnical, value == 0 { value -= 12 }
+            if sample.count >= 8, !sourceExtension.isEmpty {
+                let files = sample.filter { (try? $0.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true }
+                if files.count >= 8, !files.contains(where: { $0.pathExtension.lowercased() == sourceExtension }) {
+                    value -= 5
+                }
+            }
             return (folder, value)
         }.sorted { $0.1 > $1.1 }
         if let best = lexicalRanked.first, best.1 >= 4 { return best.0 }
@@ -442,46 +481,46 @@ struct SuggestionEngine {
     /// A lightweight local RAG corpus: folder path plus the names of files that
     /// already live there. It lets a user's real filing structure outrank a
     /// generic category name without uploading any content.
-    private func residentFileTokens(in folder: URL) -> Set<String> {
+    private func residentSample(in folder: URL) -> ArraySlice<URL> {
         guard let children = try? FileManager.default.contentsOfDirectory(
             at: folder,
             includingPropertiesForKeys: [.isRegularFileKey],
             options: [.skipsHiddenFiles, .skipsPackageDescendants]
         ) else { return [] }
-        let sample = children.prefix(80).map {
-            $0.deletingPathExtension().lastPathComponent + " " + $0.pathExtension
-        }.joined(separator: " ")
-        return tokens(sample)
+        return children.prefix(80)
     }
 
-    private func residentExtensions(in folder: URL) -> (values: Set<String>, sampleCount: Int) {
-        guard let children = try? FileManager.default.contentsOfDirectory(
-            at: folder,
-            includingPropertiesForKeys: [.isRegularFileKey],
-            options: [.skipsHiddenFiles, .skipsPackageDescendants]
-        ) else { return ([], 0) }
-        let files = children.prefix(80).filter {
-            (try? $0.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true
-        }
-        return (Set(files.map { $0.pathExtension.lowercased() }.filter { !$0.isEmpty }), files.count)
-    }
-
-    private func confidenceFor(category: Category, evidence: String, matchedExisting: Bool) -> Double {
-        let hits = category.keywords.filter { containsSignal($0, in: evidence) }.count
+    private func confidenceFor(category: Category, evidence: Signals, matchedExisting: Bool, minimum: Double) -> Double {
+        let hits = category.keywords.filter { evidence.contains($0) }.count
+        let bonus = matchedExisting ? 0.1 : 0
+        // The entire semantic contribution is capped at 0.22.
+        if hits == 0 && minimum >= 0.48 + 0.22 + bonus { return minimum }
         let semantic = hits == 0 ? semanticSimilarity(
-            evidence: String(evidence.prefix(360)),
-            target: ([category.folder] + category.aliases + category.keywords).joined(separator: " ")
+            evidence: String(evidence.text.prefix(360)), target: category.description
         ) : 0
-        return min(0.98, 0.48 + Double(hits) * 0.07 + semantic * 0.22 + (matchedExisting ? 0.1 : 0))
+        return max(minimum, min(0.98, 0.48 + Double(hits) * 0.07 + semantic * 0.22 + bonus))
     }
 
-    private func containsSignal(_ signal: String, in evidence: String) -> Bool {
-        let normalized = signal.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
-        guard normalized.count >= 2 else { return false }
-        if normalized.contains(where: { !$0.isASCII }) || normalized.contains(" ") {
-            return evidence.contains(normalized)
+    /// All built-in signals are normalized literals. Build one word set
+    /// per evidence string, not one per English keyword being tested.
+    fileprivate struct Signals: Sendable {
+        let text: String
+        let words: Set<String>
+        private let utf8: Data
+
+        init(_ value: String) {
+            text = value.lowercased()
+            words = SuggestionEngine.tokens(text)
+            utf8 = Data(text.precomposedStringWithCanonicalMapping.utf8)
         }
-        return tokens(evidence).contains(normalized)
+
+        func contains(_ signal: String) -> Bool {
+            guard signal.count >= 2 else { return false }
+            if signal.utf8.contains(where: { $0 >= 128 || $0 == 32 }) {
+                return utf8.range(of: Data(signal.utf8)) != nil
+            }
+            return words.contains(signal)
+        }
     }
 
     private func isHomeworkTitle(_ title: String) -> Bool {
@@ -498,22 +537,20 @@ struct SuggestionEngine {
         // A title is strong evidence only when it contains a category alias or
         // a high-specificity anchor. Broad words such as “statement”,
         // “report” and “order” need corroboration from the document body.
-        Array(Set(category.aliases + (strongAnchors[category.folder] ?? [])))
+        Array(Set(category.aliases + (Self.strongAnchors[category.folder] ?? [])))
     }
 
-    private var strongAnchors: [String: [String]] {
-        [
-            "工作": ["client", "proposal", "meeting", "business", "interview", "resume", "客户", "方案", "会议", "工作", "面试", "简历"],
-            "财务": ["finance", "financial", "bank", "tax", "invoice", "portfolio", "investment", "金融", "银行", "税", "发票", "投资"],
-            "收据": ["receipt", "paid", "purchase", "报销", "收据", "小票", "付款"],
-            "合同与法律": ["contract", "legal", "signature", "合同", "法律", "签署"],
-            "历史": ["history", "historical", "civilization", "empire", "历史", "通史", "文明", "帝国"],
-            "学习": ["course", "homework", "textbook", "research", "课程", "作业", "论文", "研究", "教材"],
-            "医疗": ["medical", "hospital", "prescription", "diagnosis", "医疗", "医院", "处方", "诊断"],
-            "旅行": ["flight", "hotel", "itinerary", "visa", "旅行", "航班", "酒店", "签证"],
-            "个人": ["family", "personal", "家庭", "个人"]
-        ]
-    }
+    private static let strongAnchors: [String: [String]] = [
+        "工作": ["client", "proposal", "meeting", "business", "interview", "resume", "客户", "方案", "会议", "工作", "面试", "简历"],
+        "财务": ["finance", "financial", "bank", "tax", "invoice", "portfolio", "investment", "金融", "银行", "税", "发票", "投资"],
+        "收据": ["receipt", "paid", "purchase", "报销", "收据", "小票", "付款"],
+        "合同与法律": ["contract", "legal", "signature", "合同", "法律", "签署"],
+        "历史": ["history", "historical", "civilization", "empire", "历史", "通史", "文明", "帝国"],
+        "学习": ["course", "homework", "textbook", "research", "课程", "作业", "论文", "研究", "教材"],
+        "医疗": ["medical", "hospital", "prescription", "diagnosis", "医疗", "医院", "处方", "诊断"],
+        "旅行": ["flight", "hotel", "itinerary", "visa", "旅行", "航班", "酒店", "签证"],
+        "个人": ["family", "personal", "家庭", "个人"]
+    ]
 
     private func discoverFolders(in roots: [URL], excludingFolders: Set<String>) -> [URL] {
         var result: [URL] = []
@@ -530,10 +567,7 @@ struct SuggestionEngine {
                 options: [.skipsHiddenFiles, .skipsPackageDescendants]
             ) else { continue }
             for case let url as URL in enumerator {
-                guard enumerator.level <= 2 else {
-                    enumerator.skipDescendants()
-                    continue
-                }
+                if enumerator.level == 2 { enumerator.skipDescendants() }
                 let values = try? url.resourceValues(forKeys: keys)
                 if values?.isDirectory == true,
                    values?.isHidden != true,
@@ -562,7 +596,7 @@ struct SuggestionEngine {
         }
     }
 
-    private func tokens(_ text: String) -> Set<String> {
+    private static func tokens(_ text: String) -> Set<String> {
         Set(text.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init).filter {
             $0.count >= 2
                 && $0.contains(where: { $0.isLetter })
@@ -580,12 +614,78 @@ struct SuggestionEngine {
         "的", "了", "和", "与", "及", "是", "在", "为", "对", "将", "中", "有", "一个", "文件", "文档"
     ]
 
-    private func semanticSimilarity(evidence: String, target: String) -> Double {
-        guard !evidence.isEmpty, !target.isEmpty else { return 0 }
+    /// Only the fixed, public category vocabulary is shared across documents.
+    /// A sentence model can expose a different cosine scale across OS revisions.
+    private struct CategoryVectors: Sendable {
+        let revision: Int
+        let vectors: [[Double]]
+        let chordDistance: Bool
+
+        static let english = CategoryVectors(language: .english)
+        static let chinese = CategoryVectors(language: .simplifiedChinese)
+
+        init?(language: NLLanguage) {
+            guard let embedding = NLEmbedding.sentenceEmbedding(for: language) else { return nil }
+            let labels = contentCategories.map(\.description)
+            let normalized = labels.compactMap { Self.vector(for: $0, in: embedding) }
+            guard normalized.count == labels.count, labels.count > 1 else { return nil }
+            let measured = embedding.distance(between: labels[0], and: labels[1], distanceType: .cosine)
+            let cosine = Self.cosineDistance(normalized[0], normalized[1])
+            let chord = sqrt(2 * cosine)
+            guard abs(chord - cosine) > 0.001,
+                  min(abs(measured - chord), abs(measured - cosine)) < 0.00001 else { return nil }
+            revision = embedding.revision
+            vectors = normalized
+            chordDistance = abs(measured - chord) < abs(measured - cosine)
+        }
+
+        static func vector(for text: String, in embedding: NLEmbedding) -> [Double]? {
+            guard let vector = embedding.vector(for: text) else { return nil }
+            let norm = sqrt(vector.reduce(0) { $0 + $1 * $1 })
+            guard norm.isFinite, norm > 0 else { return nil }
+            return vector.map { $0 / norm }
+        }
+
+        private static func cosineDistance(_ lhs: [Double], _ rhs: [Double]) -> Double {
+            max(0, 1 - zip(lhs, rhs).reduce(0.0) { $0 + $1.0 * $1.1 })
+        }
+
+        func score(_ query: [Double], _ target: [Double]) -> Double {
+            let cosine = Self.cosineDistance(query, target)
+            let distance = chordDistance ? sqrt(2 * cosine) : cosine
+            return max(0, min(1, 1 - distance / 2))
+        }
+    }
+
+    private func rankCategories(for text: String) -> [(Category, Double)] {
+        let language = embeddingLanguage(for: text)
+        guard let embedding = NLEmbedding.sentenceEmbedding(for: language) else { return [] }
+        let cached = language == .simplifiedChinese ? CategoryVectors.chinese : CategoryVectors.english
+        if let cached, cached.revision == embedding.revision,
+           let query = CategoryVectors.vector(for: text, in: embedding) {
+            let ranked = zip(Self.contentCategories, cached.vectors)
+                .map { ($0, cached.score(query, $1)) }
+                .sorted { $0.1 > $1.1 }
+            // Keep the OS's original precision for borderline decisions.
+            if abs(ranked[0].1 - 0.64) > 0.0001, abs(ranked[0].1 - ranked[1].1 - 0.06) > 0.0001 {
+                return ranked
+            }
+        }
+        return Self.contentCategories.map { category in
+            (category, semanticSimilarity(evidence: text, target: category.description))
+        }.sorted { $0.1 > $1.1 }
+    }
+
+    private func embeddingLanguage(for evidence: String) -> NLLanguage {
         let recognizer = NLLanguageRecognizer()
         recognizer.processString(evidence)
         let language = recognizer.dominantLanguage ?? .english
-        let supported: NLLanguage = language == .simplifiedChinese || language == .traditionalChinese ? .simplifiedChinese : .english
+        return language == .simplifiedChinese || language == .traditionalChinese ? .simplifiedChinese : .english
+    }
+
+    private func semanticSimilarity(evidence: String, target: String) -> Double {
+        guard !evidence.isEmpty, !target.isEmpty else { return 0 }
+        let supported = embeddingLanguage(for: evidence)
         guard let embedding = NLEmbedding.sentenceEmbedding(for: supported) else { return 0 }
         let distance = embedding.distance(between: evidence, and: target, distanceType: .cosine)
         guard distance.isFinite else { return 0 }

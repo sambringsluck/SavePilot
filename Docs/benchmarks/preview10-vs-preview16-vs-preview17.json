@@ -1,0 +1,1891 @@
+{
+  "host": {
+    "os": "macOS-26.5.1-arm64-arm-64bit-Mach-O",
+    "cpu": "Apple M5",
+    "python": "3.13.14 (v3.13.14:fd17997c386, Jun 10 2026, 08:55:00) [Clang 21.0.0 (clang-2100.1.1.101)]",
+    "swift": "Apple Swift version 6.3.3 (swiftlang-6.3.3.1.3 clang-2100.1.1.101)"
+  },
+  "git_revisions": {
+    "preview10": "beb8234b6f470ea874ff36ab38ec262f713925c4",
+    "preview16": "1c5d95965c009e61dfbf656b7d04c338db807941",
+    "preview17": "preview.17 working copy with product source verified by the accompanying SHA-256 manifest"
+  },
+  "measurement_plan": {
+    "native_triples": 9,
+    "portable_triples": 12,
+    "large_MB": 400,
+    "rss_unit": "MiB",
+    "accuracy": "35 fixed native, 18 academic subcases; 32 fixed portable. Forward and reverse order for each platform and release.",
+    "timing": "Five pre-specified tasks. Native warm one and cold four, Python desktop_bridge ordinary/batch10/large400. Geometric mean of five per-task median latency ratios, and sum of five medians (one each). Accuracy and memory assessed separately. Do not mix in microbenchmarks.",
+    "order": "Counterbalanced shuffled Latin square blocks, one fresh process per release per trial, no timed samples discarded. One separate Python instrumented warmup per case and release. No launch time, watcher, UI painting, cloud, OCR degradation, or human confirmation delay included.",
+    "keychain": "in-memory settings, synthetic directories, built-in backend; baseline credential methods trap; no SecItem imports"
+  },
+  "frozen_script_sha256": {
+    "CrossPlatform/tests/fixtures/filing-decisions.json": "6fcd1b8537af97c46d7cb964567fbe76986a73aba2768158e481af5c191b0836",
+    "Scripts/benchmark-native-review.py": "4a6f4f3f71ae841b37b577b31c37c4e07139748977c4c39562a09e909e4a57bd",
+    "Scripts/benchmark-portable.py": "02bbb1f35bcd0b9fde2f8d9831ba9cf181fd605036355c8709b2782f8c6271b7",
+    "Scripts/destination-cases.tsv": "295ce0cd0a6f849fc07acdf05c2b03cdfd19ac455bc0689e3bd77e8cdc019109",
+    "Scripts/destination-eval.swift": "e8033540c30180fee42e3343653a2954f2d2ca7e3a02afd8134acd2e356db13d",
+    "Scripts/evaluate-file-formats.py": "f4aeb359aeef5693d544e7a74b7da33f87f45e7957d06a61beabb799925a2a85",
+    "Scripts/evaluate-portable-destinations.py": "f0b384d828faaa883ef4f04c0c49103a6ec2ce147e83d5e20739233f07616aff",
+    "Scripts/native-review-replay.swift": "120ed49c1a34cea8355f2366f9343f10e8e61d71c9ff9756b93825c9c6105059"
+  },
+  "candidate_source_sha256": {
+    "Sources/SavePilot/AcademicSubjectClassifier.swift": "2de83fe5258def8ac26d62479d9f99ca392b191f736f76c31260824d11b7267d",
+    "Sources/SavePilot/AdvancedExtractors.swift": "82d740871d419bc12b583e6f3abde1b2fdd50449596b40f7ca4e22c01794b324",
+    "Sources/SavePilot/AppModel.swift": "74a1f0d3261c1bd14b7272c1286cc769d636c6134c1354e0c26723f515930dd6",
+    "Sources/SavePilot/AppleFoundationRecommender.swift": "22909d7ca1d46ff3b41e615c2938fbfbf840baebbaff3d77b8ef076b07752061",
+    "Sources/SavePilot/ContentExtractor.swift": "91c72eef1301bf1fb2b125a68d169ea68a9b830278706d82bd860dc7c5e61290",
+    "Sources/SavePilot/DeepSeekRecommender.swift": "20c45e0eb6fe92681fdc19965849f3b4636406b32aa835631ce03e2fa14a911a",
+    "Sources/SavePilot/DocumentRelationshipEngine.swift": "43aea312b5f4af4bf617c632bbf4ecfd97cae9332b2c451713cc869da0869584",
+    "Sources/SavePilot/EvidenceRanker.swift": "490f293cd732a3f541a1c7fae24dacd37b15976f3f9812cf1b862409cc7d593a",
+    "Sources/SavePilot/FileMover.swift": "2c2ca12b278ae370a427f7d41da66ae982d38fb56442572500b04ca0272b2127",
+    "Sources/SavePilot/FileNameSuggester.swift": "4e1e50a84055e46d0de2a796982a50510ab54252c6ec50cc6b72d06931755f7f",
+    "Sources/SavePilot/FolderAuditEngine.swift": "855cf2d8d183f8a7939afded7b92895aef9d88751fb2cda0111ad3b1c3c55f26",
+    "Sources/SavePilot/FolderKnowledgeIndex.swift": "306b00ce097f95621b171ab4283e979f428ea67dcb3097bc212bcbdd14965c50",
+    "Sources/SavePilot/FolderMonitor.swift": "4a1cac701b45f8e54b413a3a62cbcb5e4aba615119f6abdc3f7869a8539d4542",
+    "Sources/SavePilot/FolderPathAutocomplete.swift": "d2955c461427b9af7839d2b64e99b085fac4750d8d9f63f7085f6bcdda49b913",
+    "Sources/SavePilot/LearningStore.swift": "f293e15554f617cd953604b66a94755788a54d21774daffda80c74b9c5a2f52f",
+    "Sources/SavePilot/MarkdownContentNormalizer.swift": "57ec188c556e04e9aafdc7199c94003930cf01a4bc350a77858bebfd4df3229c",
+    "Sources/SavePilot/Models.swift": "e69c5cb26befed1b11a6e70dec7943b1d6af79a689431bb89a7db6ed69816c0e",
+    "Sources/SavePilot/OllamaEmbeddingRetriever.swift": "e2bd8207d259dd26717cfce4918485dcfb9295492493db1d5f7db77cf6f671b9",
+    "Sources/SavePilot/OllamaRecommender.swift": "7504ce5ce72603fdc4d5b3c2afccc3a7ca1bad81664d0b4b183a356f4112483a",
+    "Sources/SavePilot/ReviewedFileStore.swift": "e1294402fd2904418fbf13f4a7ea7d8561499693575dc3ebb741da865865a74c",
+    "Sources/SavePilot/SeriesConsensus.swift": "e93e9ee61168f4331a4422e90cbe7a803d56ad146aacdbc086f2d5c24cc415a5",
+    "Sources/SavePilot/SuggestionEngine.swift": "f892d6a6feeb010540807c676405026d7b987a4b6be76149bd4fa446034044af",
+    "Sources/SavePilot/SystemIntegration.swift": "647c22214fbbc99f9f92aaded41f37c375bddd9178072b7bbd0d4ef78d1ea645",
+    "Sources/SavePilot/UpdateChecker.swift": "98fbd9f83cfbd98a409ca4608d526499e8d057a405affb96f3caeb77e72a7eba",
+    "Sources/SavePilot/UserProfileStore.swift": "543620ce2bc93e74e050a2083e7fdf9ab20e7049cded720fd9804af0d15e8927",
+    "CrossPlatform/src/savepilot/__init__.py": "826d1cf2c081ec2840789854ef66e1b6a423196e5d9e8f6941e436787d0a08f4",
+    "CrossPlatform/src/savepilot/cli.py": "451ebf4cf2258d1c601e3616c39cf164febcae26c007e3ff3b16f1dde9dbe7e1",
+    "CrossPlatform/src/savepilot/core.py": "ea550f648409815ee4a4255f275fcb7ebe084e39c869db73e9bdc15228899cda",
+    "CrossPlatform/src/savepilot/desktop_bridge.py": "b36012e73340a2b986b5d50a50d84777f63145c12bd7be7a6139c451f14aa836",
+    "CrossPlatform/src/savepilot/gui.py": "377c9f99d2ab7ec25f4778544ec6aa46654cb5a5e841a293f682cb4e575f8251",
+    "CrossPlatform/src/savepilot/review_store.py": "60f7055eff454aa962b140ea5c6a25c55741a455139e4b802876ccf5b0de8915"
+  },
+  "native_build_sha256": {
+    "preview10": "a469df2c42e97aca8c5b911f44143cfa6f4f77a3171e5b438bcba69568c08e29",
+    "preview16": "b6411695df557722e826b101be2e6003574051b606b0f79d7381890cf902c0ae",
+    "preview17": "432a2e3df368b0af4451f7e87fa0e29e9839c2d0e6b6a0df51a422bc4e672b8f"
+  },
+  "native_destinations": {
+    "summary": {
+      "preview10": {
+        "total": 35,
+        "correct": 16,
+        "correct_actions": 8,
+        "wrong_actions": 5,
+        "missed_actions": 14,
+        "academic_total": 18,
+        "academic_correct": 4
+      },
+      "preview16": {
+        "total": 35,
+        "correct": 35,
+        "correct_actions": 27,
+        "wrong_actions": 0,
+        "missed_actions": 0,
+        "academic_total": 18,
+        "academic_correct": 18
+      },
+      "preview17": {
+        "total": 35,
+        "correct": 35,
+        "correct_actions": 27,
+        "wrong_actions": 0,
+        "missed_actions": 0,
+        "academic_total": 18,
+        "academic_correct": 18
+      }
+    },
+    "cases": [
+      {
+        "group": "plural",
+        "filename": "section-Q.txt",
+        "expected": "生物",
+        "preview10": "KEEP",
+        "preview16": "生物",
+        "preview17": "生物"
+      },
+      {
+        "group": "plural",
+        "filename": "section-K.txt",
+        "expected": "数学",
+        "preview10": "KEEP",
+        "preview16": "数学",
+        "preview17": "数学"
+      },
+      {
+        "group": "plural",
+        "filename": "section-J.txt",
+        "expected": "统计",
+        "preview10": "KEEP",
+        "preview16": "统计",
+        "preview17": "统计"
+      },
+      {
+        "group": "plural",
+        "filename": "section-R.txt",
+        "expected": "化学",
+        "preview10": "KEEP",
+        "preview16": "化学",
+        "preview17": "化学"
+      },
+      {
+        "group": "plural",
+        "filename": "section-T.txt",
+        "expected": "计算机",
+        "preview10": "KEEP",
+        "preview16": "计算机",
+        "preview17": "计算机"
+      },
+      {
+        "group": "plural",
+        "filename": "section-Y.txt",
+        "expected": "物理",
+        "preview10": "KEEP",
+        "preview16": "物理",
+        "preview17": "物理"
+      },
+      {
+        "group": "plural",
+        "filename": "section-W.txt",
+        "expected": "历史",
+        "preview10": "KEEP",
+        "preview16": "历史",
+        "preview17": "历史"
+      },
+      {
+        "group": "plural",
+        "filename": "section-L.txt",
+        "expected": "经济学",
+        "preview10": "KEEP",
+        "preview16": "经济学",
+        "preview17": "经济学"
+      },
+      {
+        "group": "plural",
+        "filename": "section-N.txt",
+        "expected": "语言",
+        "preview10": "KEEP",
+        "preview16": "语言",
+        "preview17": "语言"
+      },
+      {
+        "group": "mixed-script",
+        "filename": "scan-72.txt",
+        "expected": "数学",
+        "preview10": "KEEP",
+        "preview16": "数学",
+        "preview17": "数学"
+      },
+      {
+        "group": "mixed-script",
+        "filename": "scan-57.txt",
+        "expected": "化学",
+        "preview10": "KEEP",
+        "preview16": "化学",
+        "preview17": "化学"
+      },
+      {
+        "group": "mixed-script",
+        "filename": "scan-99.txt",
+        "expected": "历史",
+        "preview10": "KEEP",
+        "preview16": "历史",
+        "preview17": "历史"
+      },
+      {
+        "group": "mixed-script",
+        "filename": "scan-84.txt",
+        "expected": "统计",
+        "preview10": "KEEP",
+        "preview16": "统计",
+        "preview17": "统计"
+      },
+      {
+        "group": "mixed-script",
+        "filename": "scan-61.txt",
+        "expected": "物理",
+        "preview10": "KEEP",
+        "preview16": "物理",
+        "preview17": "物理"
+      },
+      {
+        "group": "intent",
+        "filename": "form-91.txt",
+        "expected": "合同与法律",
+        "preview10": "化学",
+        "preview16": "合同与法律",
+        "preview17": "合同与法律"
+      },
+      {
+        "group": "intent",
+        "filename": "form-32.txt",
+        "expected": "医疗",
+        "preview10": "数学",
+        "preview16": "医疗",
+        "preview17": "医疗"
+      },
+      {
+        "group": "intent",
+        "filename": "form-66.txt",
+        "expected": "收据",
+        "preview10": "语言",
+        "preview16": "收据",
+        "preview17": "收据"
+      },
+      {
+        "group": "intent",
+        "filename": "form-56.txt",
+        "expected": "旅行",
+        "preview10": "统计",
+        "preview16": "旅行",
+        "preview17": "旅行"
+      },
+      {
+        "group": "intent",
+        "filename": "scan-46.txt",
+        "expected": "合同与法律",
+        "preview10": "生物",
+        "preview16": "合同与法律",
+        "preview17": "合同与法律"
+      },
+      {
+        "group": "control",
+        "filename": "week-4.txt",
+        "expected": "物理",
+        "preview10": "物理",
+        "preview16": "物理",
+        "preview17": "物理"
+      },
+      {
+        "group": "control",
+        "filename": "exercise-2.txt",
+        "expected": "历史",
+        "preview10": "历史",
+        "preview16": "历史",
+        "preview17": "历史"
+      },
+      {
+        "group": "control",
+        "filename": "problems-3.txt",
+        "expected": "统计",
+        "preview10": "统计",
+        "preview16": "统计",
+        "preview17": "统计"
+      },
+      {
+        "group": "control",
+        "filename": "index-card.txt",
+        "expected": "语言",
+        "preview10": "语言",
+        "preview16": "语言",
+        "preview17": "语言"
+      },
+      {
+        "group": "control",
+        "filename": "form-58.txt",
+        "expected": "医疗",
+        "preview10": "医疗",
+        "preview16": "医疗",
+        "preview17": "医疗"
+      },
+      {
+        "group": "control",
+        "filename": "trip-7.txt",
+        "expected": "旅行",
+        "preview10": "旅行",
+        "preview16": "旅行",
+        "preview17": "旅行"
+      },
+      {
+        "group": "control",
+        "filename": "hw19.txt",
+        "expected": "学习",
+        "preview10": "学习",
+        "preview16": "学习",
+        "preview17": "学习"
+      },
+      {
+        "group": "control",
+        "filename": "card-182.txt",
+        "expected": "KEEP",
+        "preview10": "KEEP",
+        "preview16": "KEEP",
+        "preview17": "KEEP"
+      },
+      {
+        "group": "control",
+        "filename": "收据记录.txt",
+        "expected": "收据",
+        "preview10": "收据",
+        "preview16": "收据",
+        "preview17": "收据"
+      },
+      {
+        "group": "false-match",
+        "filename": "index-24.txt",
+        "expected": "KEEP",
+        "preview10": "KEEP",
+        "preview16": "KEEP",
+        "preview17": "KEEP"
+      },
+      {
+        "group": "false-match",
+        "filename": "info-32.txt",
+        "expected": "KEEP",
+        "preview10": "KEEP",
+        "preview16": "KEEP",
+        "preview17": "KEEP"
+      },
+      {
+        "group": "false-match",
+        "filename": "card-42.txt",
+        "expected": "KEEP",
+        "preview10": "KEEP",
+        "preview16": "KEEP",
+        "preview17": "KEEP"
+      },
+      {
+        "group": "false-match",
+        "filename": "list-63.txt",
+        "expected": "KEEP",
+        "preview10": "KEEP",
+        "preview16": "KEEP",
+        "preview17": "KEEP"
+      },
+      {
+        "group": "false-match",
+        "filename": "brief-318.txt",
+        "expected": "KEEP",
+        "preview10": "KEEP",
+        "preview16": "KEEP",
+        "preview17": "KEEP"
+      },
+      {
+        "group": "false-match",
+        "filename": "card-913.txt",
+        "expected": "KEEP",
+        "preview10": "KEEP",
+        "preview16": "KEEP",
+        "preview17": "KEEP"
+      },
+      {
+        "group": "false-match",
+        "filename": "card-721.txt",
+        "expected": "KEEP",
+        "preview10": "KEEP",
+        "preview16": "KEEP",
+        "preview17": "KEEP"
+      }
+    ],
+    "preview16_regressions": []
+  },
+  "portable_destinations": {
+    "summary": {
+      "preview10": {
+        "total": 32,
+        "correct": 19,
+        "correct_actions": 14,
+        "wrong_actions": 11,
+        "missed_actions": 2
+      },
+      "preview16": {
+        "total": 32,
+        "correct": 30,
+        "correct_actions": 23,
+        "wrong_actions": 0,
+        "missed_actions": 2
+      },
+      "preview17": {
+        "total": 32,
+        "correct": 32,
+        "correct_actions": 25,
+        "wrong_actions": 0,
+        "missed_actions": 0
+      }
+    },
+    "cases": [
+      {
+        "group": "generic title",
+        "filename": "hw7.txt",
+        "expected": "物理",
+        "preview10": "物理",
+        "preview16": "物理",
+        "preview17": "物理"
+      },
+      {
+        "group": "generic title",
+        "filename": "scan42.txt",
+        "expected": "统计",
+        "preview10": "统计",
+        "preview16": "统计",
+        "preview17": "统计"
+      },
+      {
+        "group": "generic title",
+        "filename": "doc008.txt",
+        "expected": "历史",
+        "preview10": "历史",
+        "preview16": "历史",
+        "preview17": "历史"
+      },
+      {
+        "group": "generic title",
+        "filename": "image7.txt",
+        "expected": "化学",
+        "preview10": "化学",
+        "preview16": "化学",
+        "preview17": "化学"
+      },
+      {
+        "group": "generic title",
+        "filename": "document5.txt",
+        "expected": "经济学",
+        "preview10": "经济学",
+        "preview16": "经济学",
+        "preview17": "经济学"
+      },
+      {
+        "group": "generic title",
+        "filename": "hw6.txt",
+        "expected": "数学",
+        "preview10": "数学",
+        "preview16": "数学",
+        "preview17": "数学"
+      },
+      {
+        "group": "curriculum",
+        "filename": "AP Physics C Homework.txt",
+        "expected": "物理",
+        "preview10": "AP物理课程",
+        "preview16": "物理",
+        "preview17": "物理"
+      },
+      {
+        "group": "curriculum",
+        "filename": "IB Economics Notes.txt",
+        "expected": "经济学",
+        "preview10": "IB经济学课程",
+        "preview16": "经济学",
+        "preview17": "经济学"
+      },
+      {
+        "group": "curriculum",
+        "filename": "AP Biology Class.txt",
+        "expected": "生物",
+        "preview10": "AP生物课程",
+        "preview16": "生物",
+        "preview17": "生物"
+      },
+      {
+        "group": "curriculum",
+        "filename": "IB Chemistry Lab.txt",
+        "expected": "化学",
+        "preview10": "IB化学项目",
+        "preview16": "化学",
+        "preview17": "化学"
+      },
+      {
+        "group": "curriculum",
+        "filename": "AP English reading.txt",
+        "expected": "语言",
+        "preview10": "AP语言项目",
+        "preview16": "语言",
+        "preview17": "语言"
+      },
+      {
+        "group": "protected folder",
+        "filename": "lab notes.txt",
+        "expected": "物理",
+        "preview10": "alice-submission/物理",
+        "preview16": "物理",
+        "preview17": "物理"
+      },
+      {
+        "group": "protected folder",
+        "filename": "课后练习.txt",
+        "expected": "物理",
+        "preview10": "alice-submission/物理",
+        "preview16": "物理",
+        "preview17": "物理"
+      },
+      {
+        "group": "protected folder",
+        "filename": "biology labs.txt",
+        "expected": "生物",
+        "preview10": "alice-submission/生物",
+        "preview16": "生物",
+        "preview17": "生物"
+      },
+      {
+        "group": "protected folder",
+        "filename": "材料样本.txt",
+        "expected": "KEEP",
+        "preview10": "alice-submission/experiments",
+        "preview16": "KEEP",
+        "preview17": "KEEP"
+      },
+      {
+        "group": "protected folder",
+        "filename": "alice-lattice.txt",
+        "expected": "alice-submission/experiments",
+        "preview10": "alice-submission/experiments",
+        "preview16": "alice-submission/experiments",
+        "preview17": "alice-submission/experiments"
+      },
+      {
+        "group": "other root",
+        "filename": "mechanics homework.txt",
+        "expected": "物理",
+        "preview10": "../other/物理",
+        "preview16": "物理",
+        "preview17": "物理"
+      },
+      {
+        "group": "other root",
+        "filename": "zircon note.txt",
+        "expected": "KEEP",
+        "preview10": "../other/experiments",
+        "preview16": "KEEP",
+        "preview17": "KEEP"
+      },
+      {
+        "group": "project",
+        "filename": "AMC practice.txt",
+        "expected": "AMC数学竞赛",
+        "preview10": "AMC数学竞赛",
+        "preview16": "AMC数学竞赛",
+        "preview17": "AMC数学竞赛"
+      },
+      {
+        "group": "project",
+        "filename": "BIOX research.txt",
+        "expected": "BIOX生物研究",
+        "preview10": "BIOX生物研究",
+        "preview16": "BIOX生物研究",
+        "preview17": "BIOX生物研究"
+      },
+      {
+        "group": "project",
+        "filename": "IEO practice.txt",
+        "expected": "IEO经济学竞赛",
+        "preview10": "IEO经济学竞赛",
+        "preview16": "IEO经济学竞赛",
+        "preview17": "IEO经济学竞赛"
+      },
+      {
+        "group": "document intent",
+        "filename": "scan028.txt",
+        "expected": "合同与法律",
+        "preview10": "合同与法律",
+        "preview16": "合同与法律",
+        "preview17": "合同与法律"
+      },
+      {
+        "group": "document intent",
+        "filename": "scan041.txt",
+        "expected": "旅行",
+        "preview10": "旅行",
+        "preview16": "旅行",
+        "preview17": "旅行"
+      },
+      {
+        "group": "document intent",
+        "filename": "1001.txt",
+        "expected": "收据",
+        "preview10": "收据",
+        "preview16": "收据",
+        "preview17": "收据"
+      },
+      {
+        "group": "document intent",
+        "filename": "doc22.txt",
+        "expected": "医疗",
+        "preview10": "医疗",
+        "preview16": "医疗",
+        "preview17": "医疗"
+      },
+      {
+        "group": "abstain",
+        "filename": "miscellaneous.txt",
+        "expected": "KEEP",
+        "preview10": "KEEP",
+        "preview16": "KEEP",
+        "preview17": "KEEP"
+      },
+      {
+        "group": "abstain",
+        "filename": "untitled.txt",
+        "expected": "KEEP",
+        "preview10": "KEEP",
+        "preview16": "KEEP",
+        "preview17": "KEEP"
+      },
+      {
+        "group": "abstain",
+        "filename": "report.txt",
+        "expected": "KEEP",
+        "preview10": "KEEP",
+        "preview16": "KEEP",
+        "preview17": "KEEP"
+      },
+      {
+        "group": "polysemy",
+        "filename": "bank walk.txt",
+        "expected": "KEEP",
+        "preview10": "KEEP",
+        "preview16": "KEEP",
+        "preview17": "KEEP"
+      },
+      {
+        "group": "polysemy",
+        "filename": "markup syntax.txt",
+        "expected": "代码",
+        "preview10": "KEEP",
+        "preview16": "KEEP",
+        "preview17": "代码"
+      },
+      {
+        "group": "weak evidence",
+        "filename": "scan005.txt",
+        "expected": "旅行",
+        "preview10": "KEEP",
+        "preview16": "KEEP",
+        "preview17": "旅行"
+      },
+      {
+        "group": "weak evidence",
+        "filename": "document.txt",
+        "expected": "KEEP",
+        "preview10": "KEEP",
+        "preview16": "KEEP",
+        "preview17": "KEEP"
+      }
+    ],
+    "preview16_regressions": []
+  },
+  "timings": {
+    "warm": {
+      "run_order": [
+        [
+          "preview10",
+          "preview17",
+          "preview16"
+        ],
+        [
+          "preview16",
+          "preview10",
+          "preview17"
+        ],
+        [
+          "preview17",
+          "preview16",
+          "preview10"
+        ],
+        [
+          "preview16",
+          "preview17",
+          "preview10"
+        ],
+        [
+          "preview10",
+          "preview16",
+          "preview17"
+        ],
+        [
+          "preview17",
+          "preview10",
+          "preview16"
+        ],
+        [
+          "preview16",
+          "preview17",
+          "preview10"
+        ],
+        [
+          "preview17",
+          "preview10",
+          "preview16"
+        ],
+        [
+          "preview10",
+          "preview16",
+          "preview17"
+        ]
+      ],
+      "expected_destinations": {
+        "primer.txt": "Inbox",
+        "hw3.txt": "Archive/物理"
+      },
+      "preview10": {
+        "samples_ms": [
+          358.585375,
+          351.440292,
+          331.418375,
+          1007.7385,
+          730.952958,
+          558.533666,
+          520.792833,
+          644.174042,
+          749.347792
+        ],
+        "p50_ms": 558.533666,
+        "p95_ms": 1007.7385,
+        "first_median_ms": 558.533666,
+        "first_ms": [
+          358.585375,
+          351.440292,
+          331.418375,
+          1007.7385,
+          730.952958,
+          558.533666,
+          520.792833,
+          644.174042,
+          749.347792
+        ],
+        "correct_counts": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "decisions": [
+          {
+            "filename": "AP物理C_力学_作业3.txt",
+            "file": "hw3.txt",
+            "destination": "Archive/物理"
+          },
+          {
+            "destination": "Inbox",
+            "filename": "primer.txt",
+            "file": "primer.txt"
+          }
+        ],
+        "stable_decisions": true
+      },
+      "preview16": {
+        "samples_ms": [
+          369.734209,
+          258.833583,
+          277.756167,
+          1013.940625,
+          664.718208,
+          400.960458,
+          417.863167,
+          868.244167,
+          515.45425
+        ],
+        "p50_ms": 417.863167,
+        "p95_ms": 1013.940625,
+        "first_median_ms": 417.863167,
+        "first_ms": [
+          369.734209,
+          258.833583,
+          277.756167,
+          1013.940625,
+          664.718208,
+          400.960458,
+          417.863167,
+          868.244167,
+          515.45425
+        ],
+        "correct_counts": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "decisions": [
+          {
+            "destination": "Archive/物理",
+            "file": "hw3.txt",
+            "filename": "AP Physics C_Mechanics_Homework 3.txt"
+          },
+          {
+            "file": "primer.txt",
+            "filename": "primer.txt",
+            "destination": "Inbox"
+          }
+        ],
+        "stable_decisions": true
+      },
+      "preview17": {
+        "samples_ms": [
+          7.756208,
+          7.150833,
+          9.114042,
+          14.307792,
+          30.146708,
+          19.470958,
+          7.26525,
+          8.902458,
+          7.491084
+        ],
+        "p50_ms": 8.902458,
+        "p95_ms": 30.146708,
+        "first_median_ms": 8.902458,
+        "first_ms": [
+          7.756208,
+          7.150833,
+          9.114042,
+          14.307792,
+          30.146708,
+          19.470958,
+          7.26525,
+          8.902458,
+          7.491084
+        ],
+        "correct_counts": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "decisions": [
+          {
+            "filename": "AP Physics C_Mechanics_Homework 3.txt",
+            "file": "hw3.txt",
+            "destination": "Archive/物理"
+          },
+          {
+            "destination": "Inbox",
+            "filename": "primer.txt",
+            "file": "primer.txt"
+          }
+        ],
+        "stable_decisions": true
+      },
+      "candidate_matches_preview16": true,
+      "comparison": {
+        "preview10": {
+          "speedup": 62.739264369458425,
+          "paired_bootstrap_95": [
+            37.540677659517314,
+            96.61264782997053
+          ],
+          "candidate_faster_pairs": 9,
+          "pairs": 9
+        },
+        "preview16": {
+          "speedup": 46.937954326771326,
+          "paired_bootstrap_95": [
+            28.023922768796194,
+            74.6668176362079
+          ],
+          "candidate_faster_pairs": 9,
+          "pairs": 9
+        }
+      }
+    },
+    "cold": {
+      "run_order": [
+        [
+          "preview16",
+          "preview17",
+          "preview10"
+        ],
+        [
+          "preview17",
+          "preview10",
+          "preview16"
+        ],
+        [
+          "preview10",
+          "preview16",
+          "preview17"
+        ],
+        [
+          "preview16",
+          "preview10",
+          "preview17"
+        ],
+        [
+          "preview17",
+          "preview16",
+          "preview10"
+        ],
+        [
+          "preview10",
+          "preview17",
+          "preview16"
+        ],
+        [
+          "preview10",
+          "preview16",
+          "preview17"
+        ],
+        [
+          "preview16",
+          "preview17",
+          "preview10"
+        ],
+        [
+          "preview17",
+          "preview10",
+          "preview16"
+        ]
+      ],
+      "expected_destinations": {
+        "hw3.txt": "Archive/物理",
+        "page-c.pdf": "Archive/经济学",
+        "scan004.pdf": "Archive/医疗",
+        "form007.docx": "Archive/合同与法律"
+      },
+      "preview10": {
+        "samples_ms": [
+          1226.385541,
+          1229.53575,
+          1186.061709,
+          1214.643375,
+          1209.1205,
+          1176.369792,
+          1461.629291,
+          1281.957542,
+          1495.056292
+        ],
+        "p50_ms": 1226.385541,
+        "p95_ms": 1495.056292,
+        "first_median_ms": 784.589166,
+        "first_ms": [
+          789.523416,
+          767.538292,
+          764.644042,
+          784.589166,
+          755.735041,
+          752.748333,
+          953.133958,
+          847.551083,
+          1014.069375
+        ],
+        "correct_counts": [
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        "decisions": [
+          {
+            "destination": "Archive/合同与法律",
+            "filename": "form007.docx",
+            "file": "form007.docx"
+          },
+          {
+            "destination": "Archive/物理",
+            "filename": "AP物理C_作业3.txt",
+            "file": "hw3.txt"
+          },
+          {
+            "filename": "page-c.pdf",
+            "file": "page-c.pdf",
+            "destination": "Archive/IEO经济学竞赛"
+          },
+          {
+            "destination": "Archive/医疗",
+            "filename": "医疗报告.pdf",
+            "file": "scan004.pdf"
+          }
+        ],
+        "stable_decisions": true
+      },
+      "preview16": {
+        "samples_ms": [
+          1348.854084,
+          1125.369916,
+          986.569917,
+          1027.126417,
+          943.254542,
+          952.604958,
+          2253.869458,
+          1657.34825,
+          1046.929
+        ],
+        "p50_ms": 1046.929,
+        "p95_ms": 2253.869458,
+        "first_median_ms": 783.917584,
+        "first_ms": [
+          810.903459,
+          859.153666,
+          708.165,
+          759.201583,
+          677.435292,
+          687.256917,
+          1690.250541,
+          1214.26875,
+          783.917584
+        ],
+        "correct_counts": [
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4
+        ],
+        "decisions": [
+          {
+            "file": "form007.docx",
+            "filename": "form007.docx",
+            "destination": "Archive/合同与法律"
+          },
+          {
+            "destination": "Archive/物理",
+            "file": "hw3.txt",
+            "filename": "AP Physics C_Homework 3.txt"
+          },
+          {
+            "file": "page-c.pdf",
+            "destination": "Archive/经济学",
+            "filename": "page-c.pdf"
+          },
+          {
+            "file": "scan004.pdf",
+            "destination": "Archive/医疗",
+            "filename": "Medical Report.pdf"
+          }
+        ],
+        "stable_decisions": true
+      },
+      "preview17": {
+        "samples_ms": [
+          766.921334,
+          659.289333,
+          842.978,
+          659.276958,
+          664.151875,
+          679.300375,
+          972.177584,
+          776.987583,
+          783.095875
+        ],
+        "p50_ms": 766.921334,
+        "p95_ms": 972.177584,
+        "first_median_ms": 572.314458,
+        "first_ms": [
+          624.522167,
+          514.312625,
+          584.56275,
+          513.969666,
+          516.5875,
+          533.993208,
+          828.099042,
+          572.314458,
+          633.216541
+        ],
+        "correct_counts": [
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4
+        ],
+        "decisions": [
+          {
+            "file": "form007.docx",
+            "destination": "Archive/合同与法律",
+            "filename": "form007.docx"
+          },
+          {
+            "destination": "Archive/物理",
+            "filename": "AP Physics C_Homework 3.txt",
+            "file": "hw3.txt"
+          },
+          {
+            "destination": "Archive/经济学",
+            "file": "page-c.pdf",
+            "filename": "page-c.pdf"
+          },
+          {
+            "file": "scan004.pdf",
+            "destination": "Archive/医疗",
+            "filename": "Medical Report.pdf"
+          }
+        ],
+        "stable_decisions": true
+      },
+      "candidate_matches_preview16": true,
+      "comparison": {
+        "preview10": {
+          "speedup": 1.5991021329444464,
+          "paired_bootstrap_95": [
+            1.50345915710807,
+            1.866475533407707
+          ],
+          "candidate_faster_pairs": 9,
+          "pairs": 9
+        },
+        "preview16": {
+          "speedup": 1.365106111391602,
+          "paired_bootstrap_95": [
+            1.2598328614615677,
+            2.1164052869005343
+          ],
+          "candidate_faster_pairs": 9,
+          "pairs": 9
+        }
+      }
+    },
+    "ordinary": {
+      "run_order": [
+        [
+          "preview16",
+          "preview17",
+          "preview10"
+        ],
+        [
+          "preview17",
+          "preview10",
+          "preview16"
+        ],
+        [
+          "preview10",
+          "preview16",
+          "preview17"
+        ],
+        [
+          "preview10",
+          "preview16",
+          "preview17"
+        ],
+        [
+          "preview16",
+          "preview17",
+          "preview10"
+        ],
+        [
+          "preview17",
+          "preview10",
+          "preview16"
+        ],
+        [
+          "preview17",
+          "preview10",
+          "preview16"
+        ],
+        [
+          "preview16",
+          "preview17",
+          "preview10"
+        ],
+        [
+          "preview10",
+          "preview16",
+          "preview17"
+        ],
+        [
+          "preview16",
+          "preview10",
+          "preview17"
+        ],
+        [
+          "preview17",
+          "preview16",
+          "preview10"
+        ],
+        [
+          "preview10",
+          "preview17",
+          "preview16"
+        ]
+      ],
+      "warmup_instrumented": {
+        "preview10": {
+          "ms": 7.526,
+          "peak_process_mib": 36.78125,
+          "payload_sha256": "7e84a5eded82bcea0edb1da711f7e796d53d7f92b24759c4f791fb45f852f93c",
+          "comparable_sha256": "7911b31db2fadc3b1a2d631954068317c41d80f6b3c3104f35a5f48ce66fa20a",
+          "homework_name": "AP物理C_力学_作业3.txt",
+          "counters": {
+            "text_bytes": 120,
+            "source_extractions": 2
+          }
+        },
+        "preview17": {
+          "ms": 10.600583,
+          "peak_process_mib": 37.734375,
+          "payload_sha256": "e0d301ab52de656d782d47a3507674ed7c623d319d3ebc028153dfd0c6295c8c",
+          "comparable_sha256": "7911b31db2fadc3b1a2d631954068317c41d80f6b3c3104f35a5f48ce66fa20a",
+          "homework_name": "AP Physics C_Mechanics_Homework 3.txt",
+          "counters": {
+            "text_bytes": 60,
+            "source_extractions": 1
+          }
+        },
+        "preview16": {
+          "ms": 10.452291,
+          "peak_process_mib": 35.828125,
+          "payload_sha256": "e0d301ab52de656d782d47a3507674ed7c623d319d3ebc028153dfd0c6295c8c",
+          "comparable_sha256": "7911b31db2fadc3b1a2d631954068317c41d80f6b3c3104f35a5f48ce66fa20a",
+          "homework_name": "AP Physics C_Mechanics_Homework 3.txt",
+          "counters": {
+            "text_bytes": 60,
+            "source_extractions": 1
+          }
+        }
+      },
+      "preview10": {
+        "samples_ms": [
+          7.383792,
+          7.419417,
+          7.043583,
+          6.9505,
+          9.114667,
+          10.411375,
+          10.941333,
+          7.698584,
+          6.908542,
+          6.921584,
+          123.999417,
+          124.541833
+        ],
+        "p50_ms": 7.5590005,
+        "p95_ms": 124.541833,
+        "samples_peak_process_mib": [
+          36.8125,
+          36.75,
+          36.765625,
+          36.765625,
+          37.046875,
+          36.609375,
+          37.0,
+          36.8125,
+          36.765625,
+          36.828125,
+          36.53125,
+          36.421875
+        ],
+        "median_peak_process_mib": 36.765625,
+        "payload_sha256": "7e84a5eded82bcea0edb1da711f7e796d53d7f92b24759c4f791fb45f852f93c",
+        "comparable_sha256": "7911b31db2fadc3b1a2d631954068317c41d80f6b3c3104f35a5f48ce66fa20a",
+        "homework_name": "AP物理C_力学_作业3.txt"
+      },
+      "preview16": {
+        "samples_ms": [
+          7.832709,
+          8.375583,
+          8.309208,
+          7.753708,
+          7.958833,
+          139.606125,
+          8.837,
+          10.434083,
+          8.620875,
+          8.534375,
+          9.787167,
+          9.658167
+        ],
+        "p50_ms": 8.577625000000001,
+        "p95_ms": 139.606125,
+        "samples_peak_process_mib": [
+          35.5,
+          35.5,
+          35.515625,
+          35.53125,
+          35.53125,
+          35.640625,
+          35.6875,
+          35.53125,
+          35.53125,
+          35.453125,
+          35.78125,
+          35.6875
+        ],
+        "median_peak_process_mib": 35.53125,
+        "payload_sha256": "e0d301ab52de656d782d47a3507674ed7c623d319d3ebc028153dfd0c6295c8c",
+        "comparable_sha256": "7911b31db2fadc3b1a2d631954068317c41d80f6b3c3104f35a5f48ce66fa20a",
+        "homework_name": "AP Physics C_Mechanics_Homework 3.txt"
+      },
+      "preview17": {
+        "samples_ms": [
+          8.788833,
+          6.350834,
+          6.173709,
+          6.140542,
+          6.548625,
+          10.615625,
+          11.968459,
+          6.078334,
+          6.566542,
+          6.765167,
+          6.244458,
+          8.105708
+        ],
+        "p50_ms": 6.5575835,
+        "p95_ms": 11.968459,
+        "samples_peak_process_mib": [
+          37.9375,
+          37.671875,
+          37.484375,
+          37.515625,
+          37.53125,
+          37.828125,
+          37.625,
+          37.96875,
+          37.59375,
+          37.5625,
+          37.640625,
+          37.71875
+        ],
+        "median_peak_process_mib": 37.6328125,
+        "payload_sha256": "e0d301ab52de656d782d47a3507674ed7c623d319d3ebc028153dfd0c6295c8c",
+        "comparable_sha256": "7911b31db2fadc3b1a2d631954068317c41d80f6b3c3104f35a5f48ce66fa20a",
+        "homework_name": "AP Physics C_Mechanics_Homework 3.txt"
+      },
+      "candidate_matches_preview16": true,
+      "candidate_matches_preview10_except_homework_translation": true,
+      "comparison": {
+        "preview10": {
+          "speedup": 1.1527112845760943,
+          "paired_bootstrap_95": [
+            0.9786642916194054,
+            1.5876847012317876
+          ],
+          "candidate_faster_pairs": 9,
+          "pairs": 12
+        },
+        "preview16": {
+          "speedup": 1.3080466302869038,
+          "paired_bootstrap_95": [
+            1.0282241464861341,
+            1.50990453200374
+          ],
+          "candidate_faster_pairs": 10,
+          "pairs": 12
+        }
+      }
+    },
+    "batch": {
+      "run_order": [
+        [
+          "preview17",
+          "preview10",
+          "preview16"
+        ],
+        [
+          "preview16",
+          "preview17",
+          "preview10"
+        ],
+        [
+          "preview10",
+          "preview16",
+          "preview17"
+        ],
+        [
+          "preview10",
+          "preview16",
+          "preview17"
+        ],
+        [
+          "preview17",
+          "preview10",
+          "preview16"
+        ],
+        [
+          "preview16",
+          "preview17",
+          "preview10"
+        ],
+        [
+          "preview17",
+          "preview16",
+          "preview10"
+        ],
+        [
+          "preview16",
+          "preview10",
+          "preview17"
+        ],
+        [
+          "preview10",
+          "preview17",
+          "preview16"
+        ],
+        [
+          "preview17",
+          "preview16",
+          "preview10"
+        ],
+        [
+          "preview16",
+          "preview10",
+          "preview17"
+        ],
+        [
+          "preview10",
+          "preview17",
+          "preview16"
+        ]
+      ],
+      "warmup_instrumented": {
+        "preview16": {
+          "ms": 57.29575,
+          "peak_process_mib": 35.953125,
+          "payload_sha256": "cba3e06895ecb2f8cf8283df792b94d29df29450843ddf0a477d41b9b7dc0000",
+          "comparable_sha256": "6f4438d6561f552f437a986d56aa413539f1cff3da7e973a45d6e09292a27949",
+          "homework_name": "AP Physics C_Mechanics_Homework 3.txt",
+          "counters": {
+            "text_bytes": 412,
+            "source_extractions": 10
+          }
+        },
+        "preview10": {
+          "ms": 1244.930042,
+          "peak_process_mib": 37.265625,
+          "payload_sha256": "b387dfbe3922da5f60f57c1b64b49be8a2e9f1eed473422083826097a131fe1f",
+          "comparable_sha256": "6f4438d6561f552f437a986d56aa413539f1cff3da7e973a45d6e09292a27949",
+          "homework_name": "AP物理C_力学_作业3.txt",
+          "counters": {
+            "text_bytes": 824,
+            "source_extractions": 20
+          }
+        },
+        "preview17": {
+          "ms": 15.17675,
+          "peak_process_mib": 37.65625,
+          "payload_sha256": "cba3e06895ecb2f8cf8283df792b94d29df29450843ddf0a477d41b9b7dc0000",
+          "comparable_sha256": "6f4438d6561f552f437a986d56aa413539f1cff3da7e973a45d6e09292a27949",
+          "homework_name": "AP Physics C_Mechanics_Homework 3.txt",
+          "counters": {
+            "text_bytes": 412,
+            "source_extractions": 10
+          }
+        }
+      },
+      "preview10": {
+        "samples_ms": [
+          1252.060292,
+          848.733584,
+          871.142,
+          829.600042,
+          824.792291,
+          881.900791,
+          842.836583,
+          840.763834,
+          827.944542,
+          861.758875,
+          826.812208,
+          854.183625
+        ],
+        "p50_ms": 845.7850834999999,
+        "p95_ms": 1252.060292,
+        "samples_peak_process_mib": [
+          37.453125,
+          37.34375,
+          37.3125,
+          38.546875,
+          38.703125,
+          37.34375,
+          38.8125,
+          38.765625,
+          38.609375,
+          37.28125,
+          37.28125,
+          38.59375
+        ],
+        "median_peak_process_mib": 38.0,
+        "payload_sha256": "b387dfbe3922da5f60f57c1b64b49be8a2e9f1eed473422083826097a131fe1f",
+        "comparable_sha256": "6f4438d6561f552f437a986d56aa413539f1cff3da7e973a45d6e09292a27949",
+        "homework_name": "AP物理C_力学_作业3.txt"
+      },
+      "preview16": {
+        "samples_ms": [
+          34.313542,
+          40.719709,
+          27.37825,
+          26.029833,
+          26.413583,
+          26.878083,
+          26.954334,
+          26.156083,
+          26.568292,
+          29.974833,
+          27.646459,
+          26.551208
+        ],
+        "p50_ms": 26.9162085,
+        "p95_ms": 40.719709,
+        "samples_peak_process_mib": [
+          35.78125,
+          35.6875,
+          35.609375,
+          35.5625,
+          35.625,
+          35.578125,
+          35.625,
+          35.53125,
+          35.484375,
+          35.625,
+          35.609375,
+          35.4375
+        ],
+        "median_peak_process_mib": 35.609375,
+        "payload_sha256": "cba3e06895ecb2f8cf8283df792b94d29df29450843ddf0a477d41b9b7dc0000",
+        "comparable_sha256": "6f4438d6561f552f437a986d56aa413539f1cff3da7e973a45d6e09292a27949",
+        "homework_name": "AP Physics C_Mechanics_Homework 3.txt"
+      },
+      "preview17": {
+        "samples_ms": [
+          18.764708,
+          26.272792,
+          11.693,
+          11.530209,
+          12.281417,
+          12.622958,
+          12.15775,
+          15.073416,
+          11.265541,
+          14.695375,
+          11.848875,
+          11.271333
+        ],
+        "p50_ms": 12.219583499999999,
+        "p95_ms": 26.272792,
+        "samples_peak_process_mib": [
+          38.015625,
+          38.0,
+          37.578125,
+          37.484375,
+          37.71875,
+          37.609375,
+          37.609375,
+          37.5625,
+          37.609375,
+          37.5625,
+          37.609375,
+          37.84375
+        ],
+        "median_peak_process_mib": 37.609375,
+        "payload_sha256": "cba3e06895ecb2f8cf8283df792b94d29df29450843ddf0a477d41b9b7dc0000",
+        "comparable_sha256": "6f4438d6561f552f437a986d56aa413539f1cff3da7e973a45d6e09292a27949",
+        "homework_name": "AP Physics C_Mechanics_Homework 3.txt"
+      },
+      "candidate_matches_preview16": true,
+      "candidate_matches_preview10_except_homework_translation": true,
+      "comparison": {
+        "preview10": {
+          "speedup": 69.21554106160819,
+          "paired_bootstrap_95": [
+            56.823609900717834,
+            73.0724629758805
+          ],
+          "candidate_faster_pairs": 12,
+          "pairs": 12
+        },
+        "preview16": {
+          "speedup": 2.2027107961576595,
+          "paired_bootstrap_95": [
+            1.831600819798157,
+            2.3232953048832634
+          ],
+          "candidate_faster_pairs": 12,
+          "pairs": 12
+        }
+      }
+    },
+    "large": {
+      "run_order": [
+        [
+          "preview16",
+          "preview10",
+          "preview17"
+        ],
+        [
+          "preview17",
+          "preview16",
+          "preview10"
+        ],
+        [
+          "preview10",
+          "preview17",
+          "preview16"
+        ],
+        [
+          "preview10",
+          "preview17",
+          "preview16"
+        ],
+        [
+          "preview16",
+          "preview10",
+          "preview17"
+        ],
+        [
+          "preview17",
+          "preview16",
+          "preview10"
+        ],
+        [
+          "preview16",
+          "preview10",
+          "preview17"
+        ],
+        [
+          "preview10",
+          "preview17",
+          "preview16"
+        ],
+        [
+          "preview17",
+          "preview16",
+          "preview10"
+        ],
+        [
+          "preview10",
+          "preview16",
+          "preview17"
+        ],
+        [
+          "preview16",
+          "preview17",
+          "preview10"
+        ],
+        [
+          "preview17",
+          "preview10",
+          "preview16"
+        ]
+      ],
+      "warmup_instrumented": {
+        "preview17": {
+          "ms": 17.269459,
+          "peak_process_mib": 45.296875,
+          "payload_sha256": "4f6f9ecb4479ceb35257376d0caa32aee9e9a5b18bb72aa2b5e7743cf24744c2",
+          "comparable_sha256": "4f6f9ecb4479ceb35257376d0caa32aee9e9a5b18bb72aa2b5e7743cf24744c2",
+          "homework_name": null,
+          "counters": {
+            "text_bytes": 4000000,
+            "source_extractions": 1
+          }
+        },
+        "preview10": {
+          "ms": 526.092917,
+          "peak_process_mib": 425.59375,
+          "payload_sha256": "4f6f9ecb4479ceb35257376d0caa32aee9e9a5b18bb72aa2b5e7743cf24744c2",
+          "comparable_sha256": "4f6f9ecb4479ceb35257376d0caa32aee9e9a5b18bb72aa2b5e7743cf24744c2",
+          "homework_name": null,
+          "counters": {
+            "text_bytes": 800000000,
+            "source_extractions": 2
+          }
+        },
+        "preview16": {
+          "ms": 16.108,
+          "peak_process_mib": 43.484375,
+          "payload_sha256": "4f6f9ecb4479ceb35257376d0caa32aee9e9a5b18bb72aa2b5e7743cf24744c2",
+          "comparable_sha256": "4f6f9ecb4479ceb35257376d0caa32aee9e9a5b18bb72aa2b5e7743cf24744c2",
+          "homework_name": null,
+          "counters": {
+            "text_bytes": 4000000,
+            "source_extractions": 1
+          }
+        }
+      },
+      "preview10": {
+        "samples_ms": [
+          448.484541,
+          414.833209,
+          439.093458,
+          745.130042,
+          295.877958,
+          292.49325,
+          298.59025,
+          328.831542,
+          1166.312916,
+          336.417459,
+          452.769667,
+          307.598334
+        ],
+        "p50_ms": 375.625334,
+        "p95_ms": 1166.312916,
+        "samples_peak_process_mib": [
+          425.875,
+          427.1875,
+          426.953125,
+          418.328125,
+          427.046875,
+          427.359375,
+          427.109375,
+          427.28125,
+          417.4375,
+          427.09375,
+          417.265625,
+          427.21875
+        ],
+        "median_peak_process_mib": 427.0703125,
+        "payload_sha256": "4f6f9ecb4479ceb35257376d0caa32aee9e9a5b18bb72aa2b5e7743cf24744c2",
+        "comparable_sha256": "4f6f9ecb4479ceb35257376d0caa32aee9e9a5b18bb72aa2b5e7743cf24744c2",
+        "homework_name": null
+      },
+      "preview16": {
+        "samples_ms": [
+          16.157834,
+          17.738,
+          16.746875,
+          15.413209,
+          15.749708,
+          15.43375,
+          15.296167,
+          18.214875,
+          16.885375,
+          24.32025,
+          18.115334,
+          16.673625
+        ],
+        "p50_ms": 16.710250000000002,
+        "p95_ms": 24.32025,
+        "samples_peak_process_mib": [
+          43.578125,
+          43.515625,
+          43.59375,
+          43.453125,
+          43.34375,
+          43.59375,
+          43.515625,
+          43.453125,
+          43.515625,
+          43.671875,
+          43.46875,
+          43.328125
+        ],
+        "median_peak_process_mib": 43.515625,
+        "payload_sha256": "4f6f9ecb4479ceb35257376d0caa32aee9e9a5b18bb72aa2b5e7743cf24744c2",
+        "comparable_sha256": "4f6f9ecb4479ceb35257376d0caa32aee9e9a5b18bb72aa2b5e7743cf24744c2",
+        "homework_name": null
+      },
+      "preview17": {
+        "samples_ms": [
+          28.297084,
+          19.716291,
+          15.77375,
+          12.410334,
+          12.135709,
+          12.107834,
+          12.12275,
+          12.9405,
+          13.10175,
+          12.499042,
+          12.739834,
+          14.057458
+        ],
+        "p50_ms": 12.840167000000001,
+        "p95_ms": 28.297084,
+        "samples_peak_process_mib": [
+          45.484375,
+          45.546875,
+          45.390625,
+          45.296875,
+          45.28125,
+          45.359375,
+          45.328125,
+          45.390625,
+          45.4375,
+          45.46875,
+          45.34375,
+          45.375
+        ],
+        "median_peak_process_mib": 45.3828125,
+        "payload_sha256": "4f6f9ecb4479ceb35257376d0caa32aee9e9a5b18bb72aa2b5e7743cf24744c2",
+        "comparable_sha256": "4f6f9ecb4479ceb35257376d0caa32aee9e9a5b18bb72aa2b5e7743cf24744c2",
+        "homework_name": null
+      },
+      "candidate_matches_preview16": true,
+      "candidate_matches_preview10_except_homework_translation": true,
+      "comparison": {
+        "preview10": {
+          "speedup": 29.253929018212922,
+          "paired_bootstrap_95": [
+            23.806461244790572,
+            35.539184946270986
+          ],
+          "candidate_faster_pairs": 12,
+          "pairs": 12
+        },
+        "preview16": {
+          "speedup": 1.3014044131980527,
+          "paired_bootstrap_95": [
+            1.1203200353133538,
+            1.4001356663974729
+          ],
+          "candidate_faster_pairs": 10,
+          "pairs": 12
+        }
+      }
+    }
+  },
+  "aggregate": {
+    "sum_of_task_medians_ms": {
+      "preview10": 3013.888625,
+      "preview16": 1516.9962505,
+      "preview17": 807.441126
+    },
+    "comparison": {
+      "preview10": {
+        "ratio_of_sums": 3.7326419573530614,
+        "ratio_of_sums_95": [
+          3.389629237794351,
+          4.488145725032061
+        ],
+        "geometric_mean_speedup": 11.855088439632354,
+        "geometric_mean_speedup_95": [
+          10.39826794056106,
+          13.487242349485816
+        ]
+      },
+      "preview16": {
+        "ratio_of_sums": 1.8787701067631772,
+        "ratio_of_sums_95": [
+          1.711281934849296,
+          2.615888987112824
+        ],
+        "geometric_mean_speedup": 2.993206710303586,
+        "geometric_mean_speedup_95": [
+          2.6556021322327767,
+          3.4552835767851366
+        ]
+      }
+    }
+  },
+  "bootstrap": "Fixed-case, paired median ratios resampled for 5,000 draws within each task; 2.5/97.5 percentiles. Descriptive single-host variation; no extrapolation to user workload or hardware.",
+  "integrity": {
+    "run_count": 171,
+    "timed_processes": 162,
+    "order_seed": 170704,
+    "paired_resamples": 5000,
+    "swift_optimization": "swiftc -O -whole-module-optimization",
+    "portable_instrumented_warmup_excluded": true,
+    "native_first_ready": "after complete queue diagnostics for the first file",
+    "native_warm": "One settled homework file after a primer. Excludes profile setup and prior primer.",
+    "native_cold": "Four mixed files from startInitialAnalysis to all reviewable. Excludes process launch.",
+    "portable": "Clocked desktop_bridge command from argument parsing to JSON, OS-warm files, one new worker process per sample. Compatibility path without --review. Fresh process high-water RSS (MiB), including interpreter.",
+    "fixed_coverage": "Results apply to known synthetic regression cases; no claim about user files."
+  }
+}

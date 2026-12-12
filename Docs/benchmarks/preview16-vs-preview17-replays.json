@@ -1,0 +1,1226 @@
+{
+  "baseline": "v1.2.0-preview.16",
+  "candidate": "v1.2.0-preview.17",
+  "research": {
+    "revisions": {
+      "baseline": {
+        "revision": "1c5d959",
+        "source_sha256": "cfe4b09873324ea695e6638453fc5199c1242bd5d1df6767cf393d541e88c779"
+      },
+      "candidate": {
+        "revision": "working tree",
+        "source_sha256": "6ba3ab7a54ceee426b12bec845045680bdb3b6c8b1a19f46d4ad0cacdb156e19"
+      }
+    },
+    "fixture_pdfs": [
+      {
+        "key": "research-a",
+        "name": "Aster Award Final Beamer.pdf",
+        "sha256": "0bba42b577b5419c0bf2dc1dc12bb2d04b7094681166e9983136bbbf13f17686"
+      },
+      {
+        "key": "research-b",
+        "name": "Aster Award Presentation.pdf",
+        "sha256": "c426ef53c39701783ecd9a305efb835752b314441b4b589180d089c0e0005dae"
+      },
+      {
+        "key": "research-c",
+        "name": "Aster Award Oral Defense.pdf",
+        "sha256": "363e110969276af05f460ec544522053530a77dc55120bb6afd475fc5df94347"
+      },
+      {
+        "key": "research-d",
+        "name": "Aster Award Final Slides.pdf",
+        "sha256": "8bca29e6029de65abcd65d39a1603cea6b855b468ddbfa889986a316149ad472"
+      },
+      {
+        "key": "research-e",
+        "name": "Aster Award Panel Brief.pdf",
+        "sha256": "785866c5f88d98355d146e6282ac3e3f8f138a7aad70d15b19c8ddb505f3dd19"
+      },
+      {
+        "key": "research-short",
+        "name": "Aster Final Beamer.pdf",
+        "sha256": "9f0d6cff0d6cf18f3268c19d159905a8ff8e3e5648ba94a92ee496de8ad29895"
+      },
+      {
+        "key": "stats-course",
+        "name": "AP Statistics Unit Review.pdf",
+        "sha256": "a4419ed2e4eec284b879e8975355e32b7eb180e57ce6d440f5cf73eb3f9197a6"
+      },
+      {
+        "key": "stats-report",
+        "name": "Statistical Methods Report.pdf",
+        "sha256": "67c89fa62989d03b2d5ffd555587d084f620819651f14d2b9ff21b8eaa384a62"
+      },
+      {
+        "key": "neutral-final",
+        "name": "Final.pdf",
+        "sha256": "fd4f6dd46d8403bdbaed9e08c787c3af8ed66d0053bdcf5afdff3f41f824182a"
+      },
+      {
+        "key": "ordinary-study",
+        "name": "Biology Study Guide.pdf",
+        "sha256": "9e4cadebd84084ac7da351bb61b1d8dc5cc54f10094ca82f9a64d94732799b1d"
+      },
+      {
+        "key": "nonstats-sampling",
+        "name": "Field notes.pdf",
+        "sha256": "94c7854ac77ca34ba8e60d331ed42d4a6998035a30da3714ef723a3658f037f6"
+      }
+    ],
+    "description": "Repeated synthetic scenarios with overlapping documents; suite totals are separate. Cedar Folio tests memory with no folder index. Upgrade imports real baseline preference bytes in a new process. AP statistics is the only statistics destination in this layout.",
+    "summary": {
+      "filing": {
+        "total": 40,
+        "baseline_correct": 40,
+        "candidate_correct": 40,
+        "fixed": 0,
+        "regressed": 0
+      },
+      "memory": {
+        "total": 12,
+        "baseline_correct": 12,
+        "candidate_correct": 12,
+        "fixed": 0,
+        "regressed": 0
+      },
+      "upgrade": {
+        "total": 12,
+        "candidate_correct": 12
+      }
+    },
+    "cases": [
+      {
+        "suite": "filing",
+        "layout": "project",
+        "corrections": 0,
+        "case": "research-a",
+        "accepted": [
+          "Aster Award"
+        ],
+        "baseline": "Aster Award",
+        "candidate": "Aster Award"
+      },
+      {
+        "suite": "filing",
+        "layout": "project",
+        "corrections": 0,
+        "case": "research-short",
+        "accepted": [
+          "Aster Award"
+        ],
+        "baseline": "Aster Award",
+        "candidate": "Aster Award"
+      },
+      {
+        "suite": "filing",
+        "layout": "project",
+        "corrections": 0,
+        "case": "research-d",
+        "accepted": [
+          "Aster Award"
+        ],
+        "baseline": "Aster Award",
+        "candidate": "Aster Award"
+      },
+      {
+        "suite": "filing",
+        "layout": "project",
+        "corrections": 0,
+        "case": "stats-course",
+        "accepted": [
+          "AP统计"
+        ],
+        "baseline": "AP统计",
+        "candidate": "AP统计"
+      },
+      {
+        "suite": "filing",
+        "layout": "project",
+        "corrections": 0,
+        "case": "stats-report",
+        "accepted": [
+          "AP统计"
+        ],
+        "baseline": "AP统计",
+        "candidate": "AP统计"
+      },
+      {
+        "suite": "filing",
+        "layout": "project",
+        "corrections": 0,
+        "case": "neutral-final",
+        "accepted": [
+          "KEEP"
+        ],
+        "baseline": "KEEP",
+        "candidate": "KEEP"
+      },
+      {
+        "suite": "filing",
+        "layout": "project",
+        "corrections": 0,
+        "case": "ordinary-study",
+        "accepted": [
+          "AP Biology"
+        ],
+        "baseline": "AP Biology",
+        "candidate": "AP Biology"
+      },
+      {
+        "suite": "filing",
+        "layout": "project",
+        "corrections": 0,
+        "case": "nonstats-sampling",
+        "accepted": [
+          "KEEP"
+        ],
+        "baseline": "KEEP",
+        "candidate": "KEEP"
+      },
+      {
+        "suite": "filing",
+        "layout": "project",
+        "corrections": 1,
+        "case": "research-d",
+        "accepted": [
+          "Aster Award"
+        ],
+        "baseline": "Aster Award",
+        "candidate": "Aster Award"
+      },
+      {
+        "suite": "filing",
+        "layout": "project",
+        "corrections": 1,
+        "case": "research-e",
+        "accepted": [
+          "Aster Award"
+        ],
+        "baseline": "Aster Award",
+        "candidate": "Aster Award"
+      },
+      {
+        "suite": "filing",
+        "layout": "project",
+        "corrections": 1,
+        "case": "stats-course",
+        "accepted": [
+          "AP统计"
+        ],
+        "baseline": "AP统计",
+        "candidate": "AP统计"
+      },
+      {
+        "suite": "filing",
+        "layout": "project",
+        "corrections": 1,
+        "case": "stats-report",
+        "accepted": [
+          "AP统计"
+        ],
+        "baseline": "AP统计",
+        "candidate": "AP统计"
+      },
+      {
+        "suite": "filing",
+        "layout": "project",
+        "corrections": 1,
+        "case": "neutral-final",
+        "accepted": [
+          "KEEP"
+        ],
+        "baseline": "KEEP",
+        "candidate": "KEEP"
+      },
+      {
+        "suite": "filing",
+        "layout": "project",
+        "corrections": 1,
+        "case": "ordinary-study",
+        "accepted": [
+          "AP Biology"
+        ],
+        "baseline": "AP Biology",
+        "candidate": "AP Biology"
+      },
+      {
+        "suite": "filing",
+        "layout": "project",
+        "corrections": 3,
+        "case": "research-d",
+        "accepted": [
+          "Aster Award"
+        ],
+        "baseline": "Aster Award",
+        "candidate": "Aster Award"
+      },
+      {
+        "suite": "filing",
+        "layout": "project",
+        "corrections": 3,
+        "case": "research-e",
+        "accepted": [
+          "Aster Award"
+        ],
+        "baseline": "Aster Award",
+        "candidate": "Aster Award"
+      },
+      {
+        "suite": "filing",
+        "layout": "project",
+        "corrections": 3,
+        "case": "stats-course",
+        "accepted": [
+          "AP统计"
+        ],
+        "baseline": "AP统计",
+        "candidate": "AP统计"
+      },
+      {
+        "suite": "filing",
+        "layout": "project",
+        "corrections": 3,
+        "case": "stats-report",
+        "accepted": [
+          "AP统计"
+        ],
+        "baseline": "AP统计",
+        "candidate": "AP统计"
+      },
+      {
+        "suite": "filing",
+        "layout": "project",
+        "corrections": 3,
+        "case": "neutral-final",
+        "accepted": [
+          "KEEP"
+        ],
+        "baseline": "KEEP",
+        "candidate": "KEEP"
+      },
+      {
+        "suite": "filing",
+        "layout": "project",
+        "corrections": 3,
+        "case": "ordinary-study",
+        "accepted": [
+          "AP Biology"
+        ],
+        "baseline": "AP Biology",
+        "candidate": "AP Biology"
+      },
+      {
+        "suite": "filing",
+        "layout": "no-project",
+        "corrections": 0,
+        "case": "research-a",
+        "accepted": [
+          "KEEP",
+          "Aster Award"
+        ],
+        "baseline": "KEEP",
+        "candidate": "KEEP"
+      },
+      {
+        "suite": "filing",
+        "layout": "no-project",
+        "corrections": 0,
+        "case": "research-short",
+        "accepted": [
+          "KEEP",
+          "Aster Award"
+        ],
+        "baseline": "KEEP",
+        "candidate": "KEEP"
+      },
+      {
+        "suite": "filing",
+        "layout": "no-project",
+        "corrections": 0,
+        "case": "research-d",
+        "accepted": [
+          "KEEP",
+          "Aster Award"
+        ],
+        "baseline": "KEEP",
+        "candidate": "KEEP"
+      },
+      {
+        "suite": "filing",
+        "layout": "no-project",
+        "corrections": 0,
+        "case": "stats-course",
+        "accepted": [
+          "AP统计"
+        ],
+        "baseline": "AP统计",
+        "candidate": "AP统计"
+      },
+      {
+        "suite": "filing",
+        "layout": "no-project",
+        "corrections": 0,
+        "case": "stats-report",
+        "accepted": [
+          "AP统计"
+        ],
+        "baseline": "AP统计",
+        "candidate": "AP统计"
+      },
+      {
+        "suite": "filing",
+        "layout": "no-project",
+        "corrections": 0,
+        "case": "neutral-final",
+        "accepted": [
+          "KEEP"
+        ],
+        "baseline": "KEEP",
+        "candidate": "KEEP"
+      },
+      {
+        "suite": "filing",
+        "layout": "no-project",
+        "corrections": 0,
+        "case": "ordinary-study",
+        "accepted": [
+          "AP Biology"
+        ],
+        "baseline": "AP Biology",
+        "candidate": "AP Biology"
+      },
+      {
+        "suite": "filing",
+        "layout": "no-project",
+        "corrections": 0,
+        "case": "nonstats-sampling",
+        "accepted": [
+          "KEEP"
+        ],
+        "baseline": "KEEP",
+        "candidate": "KEEP"
+      },
+      {
+        "suite": "filing",
+        "layout": "no-project",
+        "corrections": 1,
+        "case": "research-d",
+        "accepted": [
+          "Aster Award"
+        ],
+        "baseline": "Aster Award",
+        "candidate": "Aster Award"
+      },
+      {
+        "suite": "filing",
+        "layout": "no-project",
+        "corrections": 1,
+        "case": "research-e",
+        "accepted": [
+          "Aster Award"
+        ],
+        "baseline": "Aster Award",
+        "candidate": "Aster Award"
+      },
+      {
+        "suite": "filing",
+        "layout": "no-project",
+        "corrections": 1,
+        "case": "stats-course",
+        "accepted": [
+          "AP统计"
+        ],
+        "baseline": "AP统计",
+        "candidate": "AP统计"
+      },
+      {
+        "suite": "filing",
+        "layout": "no-project",
+        "corrections": 1,
+        "case": "stats-report",
+        "accepted": [
+          "AP统计"
+        ],
+        "baseline": "AP统计",
+        "candidate": "AP统计"
+      },
+      {
+        "suite": "filing",
+        "layout": "no-project",
+        "corrections": 1,
+        "case": "neutral-final",
+        "accepted": [
+          "KEEP"
+        ],
+        "baseline": "KEEP",
+        "candidate": "KEEP"
+      },
+      {
+        "suite": "filing",
+        "layout": "no-project",
+        "corrections": 1,
+        "case": "ordinary-study",
+        "accepted": [
+          "AP Biology"
+        ],
+        "baseline": "AP Biology",
+        "candidate": "AP Biology"
+      },
+      {
+        "suite": "filing",
+        "layout": "no-project",
+        "corrections": 3,
+        "case": "research-d",
+        "accepted": [
+          "Aster Award"
+        ],
+        "baseline": "Aster Award",
+        "candidate": "Aster Award"
+      },
+      {
+        "suite": "filing",
+        "layout": "no-project",
+        "corrections": 3,
+        "case": "research-e",
+        "accepted": [
+          "Aster Award"
+        ],
+        "baseline": "Aster Award",
+        "candidate": "Aster Award"
+      },
+      {
+        "suite": "filing",
+        "layout": "no-project",
+        "corrections": 3,
+        "case": "stats-course",
+        "accepted": [
+          "AP统计"
+        ],
+        "baseline": "AP统计",
+        "candidate": "AP统计"
+      },
+      {
+        "suite": "filing",
+        "layout": "no-project",
+        "corrections": 3,
+        "case": "stats-report",
+        "accepted": [
+          "AP统计"
+        ],
+        "baseline": "AP统计",
+        "candidate": "AP统计"
+      },
+      {
+        "suite": "filing",
+        "layout": "no-project",
+        "corrections": 3,
+        "case": "neutral-final",
+        "accepted": [
+          "KEEP"
+        ],
+        "baseline": "KEEP",
+        "candidate": "KEEP"
+      },
+      {
+        "suite": "filing",
+        "layout": "no-project",
+        "corrections": 3,
+        "case": "ordinary-study",
+        "accepted": [
+          "AP Biology"
+        ],
+        "baseline": "AP Biology",
+        "candidate": "AP Biology"
+      },
+      {
+        "suite": "memory",
+        "layout": "no-project",
+        "corrections": 1,
+        "case": "research-d",
+        "accepted": [
+          "Cedar Folio"
+        ],
+        "baseline": "Cedar Folio",
+        "candidate": "Cedar Folio"
+      },
+      {
+        "suite": "memory",
+        "layout": "no-project",
+        "corrections": 1,
+        "case": "research-e",
+        "accepted": [
+          "Cedar Folio"
+        ],
+        "baseline": "Cedar Folio",
+        "candidate": "Cedar Folio"
+      },
+      {
+        "suite": "memory",
+        "layout": "no-project",
+        "corrections": 1,
+        "case": "stats-course",
+        "accepted": [
+          "AP统计"
+        ],
+        "baseline": "AP统计",
+        "candidate": "AP统计"
+      },
+      {
+        "suite": "memory",
+        "layout": "no-project",
+        "corrections": 1,
+        "case": "stats-report",
+        "accepted": [
+          "AP统计"
+        ],
+        "baseline": "AP统计",
+        "candidate": "AP统计"
+      },
+      {
+        "suite": "memory",
+        "layout": "no-project",
+        "corrections": 1,
+        "case": "neutral-final",
+        "accepted": [
+          "KEEP"
+        ],
+        "baseline": "KEEP",
+        "candidate": "KEEP"
+      },
+      {
+        "suite": "memory",
+        "layout": "no-project",
+        "corrections": 1,
+        "case": "ordinary-study",
+        "accepted": [
+          "AP Biology"
+        ],
+        "baseline": "AP Biology",
+        "candidate": "AP Biology"
+      },
+      {
+        "suite": "memory",
+        "layout": "no-project",
+        "corrections": 3,
+        "case": "research-d",
+        "accepted": [
+          "Cedar Folio"
+        ],
+        "baseline": "Cedar Folio",
+        "candidate": "Cedar Folio"
+      },
+      {
+        "suite": "memory",
+        "layout": "no-project",
+        "corrections": 3,
+        "case": "research-e",
+        "accepted": [
+          "Cedar Folio"
+        ],
+        "baseline": "Cedar Folio",
+        "candidate": "Cedar Folio"
+      },
+      {
+        "suite": "memory",
+        "layout": "no-project",
+        "corrections": 3,
+        "case": "stats-course",
+        "accepted": [
+          "AP统计"
+        ],
+        "baseline": "AP统计",
+        "candidate": "AP统计"
+      },
+      {
+        "suite": "memory",
+        "layout": "no-project",
+        "corrections": 3,
+        "case": "stats-report",
+        "accepted": [
+          "AP统计"
+        ],
+        "baseline": "AP统计",
+        "candidate": "AP统计"
+      },
+      {
+        "suite": "memory",
+        "layout": "no-project",
+        "corrections": 3,
+        "case": "neutral-final",
+        "accepted": [
+          "KEEP"
+        ],
+        "baseline": "KEEP",
+        "candidate": "KEEP"
+      },
+      {
+        "suite": "memory",
+        "layout": "no-project",
+        "corrections": 3,
+        "case": "ordinary-study",
+        "accepted": [
+          "AP Biology"
+        ],
+        "baseline": "AP Biology",
+        "candidate": "AP Biology"
+      },
+      {
+        "suite": "upgrade",
+        "layout": "no-project",
+        "corrections": 1,
+        "case": "research-d",
+        "accepted": [
+          "Cedar Folio"
+        ],
+        "candidate": "Cedar Folio"
+      },
+      {
+        "suite": "upgrade",
+        "layout": "no-project",
+        "corrections": 1,
+        "case": "research-e",
+        "accepted": [
+          "Cedar Folio"
+        ],
+        "candidate": "Cedar Folio"
+      },
+      {
+        "suite": "upgrade",
+        "layout": "no-project",
+        "corrections": 1,
+        "case": "stats-course",
+        "accepted": [
+          "AP统计"
+        ],
+        "candidate": "AP统计"
+      },
+      {
+        "suite": "upgrade",
+        "layout": "no-project",
+        "corrections": 1,
+        "case": "stats-report",
+        "accepted": [
+          "AP统计"
+        ],
+        "candidate": "AP统计"
+      },
+      {
+        "suite": "upgrade",
+        "layout": "no-project",
+        "corrections": 1,
+        "case": "neutral-final",
+        "accepted": [
+          "KEEP"
+        ],
+        "candidate": "KEEP"
+      },
+      {
+        "suite": "upgrade",
+        "layout": "no-project",
+        "corrections": 1,
+        "case": "ordinary-study",
+        "accepted": [
+          "AP Biology"
+        ],
+        "candidate": "AP Biology"
+      },
+      {
+        "suite": "upgrade",
+        "layout": "no-project",
+        "corrections": 3,
+        "case": "research-d",
+        "accepted": [
+          "Cedar Folio"
+        ],
+        "candidate": "Cedar Folio"
+      },
+      {
+        "suite": "upgrade",
+        "layout": "no-project",
+        "corrections": 3,
+        "case": "research-e",
+        "accepted": [
+          "Cedar Folio"
+        ],
+        "candidate": "Cedar Folio"
+      },
+      {
+        "suite": "upgrade",
+        "layout": "no-project",
+        "corrections": 3,
+        "case": "stats-course",
+        "accepted": [
+          "AP统计"
+        ],
+        "candidate": "AP统计"
+      },
+      {
+        "suite": "upgrade",
+        "layout": "no-project",
+        "corrections": 3,
+        "case": "stats-report",
+        "accepted": [
+          "AP统计"
+        ],
+        "candidate": "AP统计"
+      },
+      {
+        "suite": "upgrade",
+        "layout": "no-project",
+        "corrections": 3,
+        "case": "neutral-final",
+        "accepted": [
+          "KEEP"
+        ],
+        "candidate": "KEEP"
+      },
+      {
+        "suite": "upgrade",
+        "layout": "no-project",
+        "corrections": 3,
+        "case": "ordinary-study",
+        "accepted": [
+          "AP Biology"
+        ],
+        "candidate": "AP Biology"
+      }
+    ]
+  },
+  "formats": [
+    {
+      "file": "handout-a.pdf",
+      "kind": "pdf",
+      "expected": "物理",
+      "baseline": "物理",
+      "candidate": "物理",
+      "baseline_name": "handout-a.pdf",
+      "candidate_name": "handout-a.pdf",
+      "signals": "1页,PDF",
+      "baseline_word_recovery": 1.0,
+      "candidate_word_recovery": 1.0
+    },
+    {
+      "file": "notes-b.pdf",
+      "kind": "pdf",
+      "expected": "KEEP",
+      "baseline": "KEEP",
+      "candidate": "KEEP",
+      "baseline_name": "notes-b.pdf",
+      "candidate_name": "notes-b.pdf",
+      "signals": "1页,PDF,Quick Look预览分析",
+      "baseline_word_recovery": 1.0,
+      "candidate_word_recovery": 1.0
+    },
+    {
+      "file": "page-c.pdf",
+      "kind": "pdf",
+      "expected": "经济学",
+      "baseline": "经济学",
+      "candidate": "经济学",
+      "baseline_name": "page-c.pdf",
+      "candidate_name": "page-c.pdf",
+      "signals": "1页,PDF",
+      "baseline_word_recovery": 1.0,
+      "candidate_word_recovery": 1.0
+    },
+    {
+      "file": "scan004.pdf",
+      "kind": "scan",
+      "expected": "医疗",
+      "baseline": "医疗",
+      "candidate": "医疗",
+      "baseline_name": "Medical Report.pdf",
+      "candidate_name": "Medical Report.pdf",
+      "signals": "1页,PDF,扫描件OCR:1页",
+      "baseline_word_recovery": 1.0,
+      "candidate_word_recovery": 1.0
+    },
+    {
+      "file": "scan005.pdf",
+      "kind": "scan",
+      "expected": "历史",
+      "baseline": "历史",
+      "candidate": "历史",
+      "baseline_name": "History_Study Materials.pdf",
+      "candidate_name": "History_Study Materials.pdf",
+      "signals": "1页,PDF,扫描件OCR:1页",
+      "baseline_word_recovery": 1.0,
+      "candidate_word_recovery": 1.0
+    },
+    {
+      "file": "scan006.pdf",
+      "kind": "scan",
+      "expected": "KEEP",
+      "baseline": "KEEP",
+      "candidate": "KEEP",
+      "baseline_name": "scan006.pdf",
+      "candidate_name": "scan006.pdf",
+      "signals": "1页,PDF,Quick Look预览分析,扫描件OCR:1页",
+      "baseline_word_recovery": 1.0,
+      "candidate_word_recovery": 1.0
+    },
+    {
+      "file": "form007.docx",
+      "kind": "docx",
+      "expected": "合同与法律",
+      "baseline": "合同与法律",
+      "candidate": "合同与法律",
+      "baseline_name": "form007.docx",
+      "candidate_name": "form007.docx",
+      "signals": "Office XML内容",
+      "baseline_word_recovery": 1.0,
+      "candidate_word_recovery": 1.0
+    },
+    {
+      "file": "hw008.docx",
+      "kind": "docx",
+      "expected": "数学",
+      "baseline": "数学",
+      "candidate": "数学",
+      "baseline_name": "Mathematics_Homework 008.docx",
+      "candidate_name": "Mathematics_Homework 008.docx",
+      "signals": "Office XML内容",
+      "baseline_word_recovery": 1.0,
+      "candidate_word_recovery": 1.0
+    },
+    {
+      "file": "notes009.docx",
+      "kind": "docx",
+      "expected": "KEEP",
+      "baseline": "KEEP",
+      "candidate": "KEEP",
+      "baseline_name": "notes009.docx",
+      "candidate_name": "notes009.docx",
+      "signals": "Office XML内容",
+      "baseline_word_recovery": 1.0,
+      "candidate_word_recovery": 1.0
+    },
+    {
+      "file": "img010.png",
+      "kind": "png",
+      "expected": "旅行",
+      "baseline": "旅行",
+      "candidate": "旅行",
+      "baseline_name": "Itinerary.png",
+      "candidate_name": "Itinerary.png",
+      "signals": "Vision OCR,图像分类",
+      "baseline_word_recovery": 1.0,
+      "candidate_word_recovery": 1.0
+    },
+    {
+      "file": "img011.png",
+      "kind": "png",
+      "expected": "物理",
+      "baseline": "物理",
+      "candidate": "物理",
+      "baseline_name": "Physics_Mechanics_Study Materials.png",
+      "candidate_name": "Physics_Mechanics_Study Materials.png",
+      "signals": "Vision OCR,图像分类",
+      "baseline_word_recovery": 1.0,
+      "candidate_word_recovery": 1.0
+    },
+    {
+      "file": "img012.png",
+      "kind": "png",
+      "expected": "统计",
+      "baseline": "统计",
+      "candidate": "统计",
+      "baseline_name": "Statistics_Study Materials.png",
+      "candidate_name": "Statistics_Study Materials.png",
+      "signals": "Vision OCR,图像分类",
+      "baseline_word_recovery": 1.0,
+      "candidate_word_recovery": 1.0
+    },
+    {
+      "file": "memo013.txt",
+      "kind": "txt",
+      "expected": "收据",
+      "baseline": "收据",
+      "candidate": "收据",
+      "baseline_name": "memo013.txt",
+      "candidate_name": "memo013.txt",
+      "signals": "可读文本",
+      "baseline_word_recovery": 1.0,
+      "candidate_word_recovery": 1.0
+    },
+    {
+      "file": "draft014.txt",
+      "kind": "txt",
+      "expected": "生物",
+      "baseline": "生物",
+      "candidate": "生物",
+      "baseline_name": "draft014.txt",
+      "candidate_name": "draft014.txt",
+      "signals": "可读文本",
+      "baseline_word_recovery": 1.0,
+      "candidate_word_recovery": 1.0
+    },
+    {
+      "file": "scan015.txt",
+      "kind": "txt",
+      "expected": "KEEP",
+      "baseline": "KEEP",
+      "candidate": "KEEP",
+      "baseline_name": "scan015.txt",
+      "candidate_name": "scan015.txt",
+      "signals": "可读文本",
+      "baseline_word_recovery": 1.0,
+      "candidate_word_recovery": 1.0
+    },
+    {
+      "file": "doc016.docx",
+      "kind": "docx",
+      "expected": "计算机",
+      "baseline": "计算机",
+      "candidate": "计算机",
+      "baseline_name": "Computer Science_Study Materials.docx",
+      "candidate_name": "Computer Science_Study Materials.docx",
+      "signals": "Office XML内容",
+      "baseline_word_recovery": 1.0,
+      "candidate_word_recovery": 1.0
+    }
+  ],
+  "ocr_stress": [
+    {
+      "file": "scan0-original.png",
+      "kind": "original",
+      "expected": "物理",
+      "baseline": "物理",
+      "candidate": "物理",
+      "baseline_name": "scan0-original.png",
+      "candidate_name": "scan0-original.png",
+      "signals": "Vision OCR,图像分类",
+      "baseline_word_recovery": 1.0,
+      "candidate_word_recovery": 1.0
+    },
+    {
+      "file": "scan0-small.png",
+      "kind": "small",
+      "expected": "物理",
+      "baseline": "物理",
+      "candidate": "物理",
+      "baseline_name": "scan0-small.png",
+      "candidate_name": "scan0-small.png",
+      "signals": "Vision OCR,图像分类",
+      "baseline_word_recovery": 1.0,
+      "candidate_word_recovery": 1.0
+    },
+    {
+      "file": "scan0-tiny.png",
+      "kind": "tiny",
+      "expected": "物理",
+      "baseline": "图片",
+      "candidate": "图片",
+      "baseline_name": "scan0-tiny.png",
+      "candidate_name": "scan0-tiny.png",
+      "signals": "Quick Look预览分析,Vision OCR,图像分类",
+      "baseline_word_recovery": 0.0,
+      "candidate_word_recovery": 0.0
+    },
+    {
+      "file": "scan1-original.png",
+      "kind": "original",
+      "expected": "医疗",
+      "baseline": "医疗",
+      "candidate": "医疗",
+      "baseline_name": "scan1-original.png",
+      "candidate_name": "scan1-original.png",
+      "signals": "Vision OCR,图像分类",
+      "baseline_word_recovery": 1.0,
+      "candidate_word_recovery": 1.0
+    },
+    {
+      "file": "scan1-small.png",
+      "kind": "small",
+      "expected": "医疗",
+      "baseline": "医疗",
+      "candidate": "医疗",
+      "baseline_name": "scan1-small.png",
+      "candidate_name": "scan1-small.png",
+      "signals": "Vision OCR,图像分类",
+      "baseline_word_recovery": 1.0,
+      "candidate_word_recovery": 1.0
+    },
+    {
+      "file": "scan1-tiny.png",
+      "kind": "tiny",
+      "expected": "医疗",
+      "baseline": "图片",
+      "candidate": "图片",
+      "baseline_name": "scan1-tiny.png",
+      "candidate_name": "scan1-tiny.png",
+      "signals": "Quick Look预览分析,Vision OCR,图像分类",
+      "baseline_word_recovery": 0.0,
+      "candidate_word_recovery": 0.0
+    },
+    {
+      "file": "scan2-original.png",
+      "kind": "original",
+      "expected": "KEEP",
+      "baseline": "图片",
+      "candidate": "图片",
+      "baseline_name": "scan2-original.png",
+      "candidate_name": "scan2-original.png",
+      "signals": "Vision OCR,图像分类",
+      "baseline_word_recovery": 1.0,
+      "candidate_word_recovery": 1.0
+    },
+    {
+      "file": "scan2-small.png",
+      "kind": "small",
+      "expected": "KEEP",
+      "baseline": "图片",
+      "candidate": "图片",
+      "baseline_name": "scan2-small.png",
+      "candidate_name": "scan2-small.png",
+      "signals": "Vision OCR,图像分类",
+      "baseline_word_recovery": 1.0,
+      "candidate_word_recovery": 1.0
+    },
+    {
+      "file": "scan2-tiny.png",
+      "kind": "tiny",
+      "expected": "KEEP",
+      "baseline": "图片",
+      "candidate": "图片",
+      "baseline_name": "scan2-tiny.png",
+      "candidate_name": "scan2-tiny.png",
+      "signals": "Quick Look预览分析,Vision OCR,图像分类",
+      "baseline_word_recovery": 0.0,
+      "candidate_word_recovery": 0.0
+    },
+    {
+      "file": "scan3-original.png",
+      "kind": "original",
+      "expected": "合同与法律",
+      "baseline": "合同与法律",
+      "candidate": "合同与法律",
+      "baseline_name": "scan3-original.png",
+      "candidate_name": "scan3-original.png",
+      "signals": "Vision OCR,图像分类",
+      "baseline_word_recovery": 1.0,
+      "candidate_word_recovery": 1.0
+    },
+    {
+      "file": "scan3-small.png",
+      "kind": "small",
+      "expected": "合同与法律",
+      "baseline": "合同与法律",
+      "candidate": "合同与法律",
+      "baseline_name": "scan3-small.png",
+      "candidate_name": "scan3-small.png",
+      "signals": "Vision OCR,图像分类",
+      "baseline_word_recovery": 1.0,
+      "candidate_word_recovery": 1.0
+    },
+    {
+      "file": "scan3-tiny.png",
+      "kind": "tiny",
+      "expected": "合同与法律",
+      "baseline": "图片",
+      "candidate": "图片",
+      "baseline_name": "scan3-tiny.png",
+      "candidate_name": "scan3-tiny.png",
+      "signals": "Quick Look预览分析,Vision OCR,图像分类",
+      "baseline_word_recovery": 0.0,
+      "candidate_word_recovery": 0.0
+    },
+    {
+      "file": "scan4-original.png",
+      "kind": "original",
+      "expected": "旅行",
+      "baseline": "旅行",
+      "candidate": "旅行",
+      "baseline_name": "scan4-original.png",
+      "candidate_name": "scan4-original.png",
+      "signals": "Vision OCR,图像分类",
+      "baseline_word_recovery": 1.0,
+      "candidate_word_recovery": 1.0
+    },
+    {
+      "file": "scan4-small.png",
+      "kind": "small",
+      "expected": "旅行",
+      "baseline": "旅行",
+      "candidate": "旅行",
+      "baseline_name": "scan4-small.png",
+      "candidate_name": "scan4-small.png",
+      "signals": "Vision OCR,图像分类",
+      "baseline_word_recovery": 1.0,
+      "candidate_word_recovery": 1.0
+    },
+    {
+      "file": "scan4-tiny.png",
+      "kind": "tiny",
+      "expected": "旅行",
+      "baseline": "图片",
+      "candidate": "图片",
+      "baseline_name": "scan4-tiny.png",
+      "candidate_name": "scan4-tiny.png",
+      "signals": "Quick Look预览分析,Vision OCR,图像分类",
+      "baseline_word_recovery": 0.0,
+      "candidate_word_recovery": 0.0
+    },
+    {
+      "file": "scan5-original.png",
+      "kind": "original",
+      "expected": "统计",
+      "baseline": "统计",
+      "candidate": "统计",
+      "baseline_name": "scan5-original.png",
+      "candidate_name": "scan5-original.png",
+      "signals": "Vision OCR,图像分类",
+      "baseline_word_recovery": 1.0,
+      "candidate_word_recovery": 1.0
+    },
+    {
+      "file": "scan5-small.png",
+      "kind": "small",
+      "expected": "统计",
+      "baseline": "统计",
+      "candidate": "统计",
+      "baseline_name": "scan5-small.png",
+      "candidate_name": "scan5-small.png",
+      "signals": "Vision OCR,图像分类",
+      "baseline_word_recovery": 1.0,
+      "candidate_word_recovery": 1.0
+    },
+    {
+      "file": "scan5-tiny.png",
+      "kind": "tiny",
+      "expected": "统计",
+      "baseline": "图片",
+      "candidate": "图片",
+      "baseline_name": "scan5-tiny.png",
+      "candidate_name": "scan5-tiny.png",
+      "signals": "Quick Look预览分析,Vision OCR,图像分类",
+      "baseline_word_recovery": 0.0,
+      "candidate_word_recovery": 0.0
+    }
+  ],
+  "peer_queries": {
+    "corpus_size": 128,
+    "queries": 32,
+    "matching_topics_and_peer_counts": true,
+    "baseline_ms": [
+      13608.947917,
+      13880.198917,
+      13888.895208,
+      14267.11875,
+      17311.909208,
+      14516.862041,
+      14832.376125
+    ],
+    "candidate_ms": [
+      522.381917,
+      515.574875,
+      550.537666,
+      540.965917,
+      594.948708,
+      739.996042,
+      553.001167
+    ]
+  }
+}

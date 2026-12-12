@@ -1,0 +1,22 @@
+[
+  ["flight", "doc1.txt", "BOARDING PASS • ZX 672 • Passenger: Example / A • Boarding time 19:25 • Seat 2A • Gate F14", "旅行"],
+  ["flight", "doc2.txt", "登机牌 航班 HX617 登机口 21 座位 18C 登机时间 16:40", "旅行"],
+  ["flight", "doc3.txt", "Mobile boarding pass. Boarding 08:15. Zone 3. Seat 14B. Flight XK 420.", "旅行"],
+  ["flight", "doc4.txt", "电子登机牌 始发站浦东 目的地白云 航班号 MX135 座位号 17B", "旅行"],
+  ["flight", "doc5.txt", "Boarding pass\nGATE: B42\nSEAT: 09A\nEconomy class", "旅行"],
+  ["code", "notes1.txt", "Code review. This parser function should return nil for an empty token list. Add a unit test.", "代码"],
+  ["code", "notes2.txt", "代码审查：解析函数的返回值可能为空，请为此分支补充单元测试。", "代码"],
+  ["code", "notes3.txt", "Program code review: isolate the helper method in its own class and update the import statements.", "代码"],
+  ["code", "notes4.txt", "代码评审：需要重构异常处理逻辑，避免在循环中重复调用数据库接口。", "代码"],
+  ["code", "notes5.txt", "Code review notes. Fix a memory leak in the asynchronous callback and update the unit tests.", "代码"],
+  ["weak", "item1.txt", "Please check your boarding pass when you have a minute.", "KEEP"],
+  ["weak", "item2.txt", "Reserved seating plan: Gate 17, seat 12C, front row for the match.", "KEEP"],
+  ["weak", "item3.txt", "登机牌模板设计说明，登机口和座位号两栏颜色要浅。", "KEEP"],
+  ["weak", "item4.txt", "Boarding pass design mockup. Replace the sample passenger, gate B3 and seat 22C in this illustration.", "KEEP"],
+  ["weak", "item5.txt", "Please remember the code review tomorrow morning.", "KEEP"],
+  ["weak", "item6.txt", "A fire code review checks the occupancy class and function of the stairway.", "KEEP"],
+  ["weak", "item7.txt", "建筑规范评审包含楼梯尺寸、教室功能和防火门等级。", "KEEP"],
+  ["weak", "item8.txt", "Order tracking code. Review your order before the parcel is shipped.", "KEEP"],
+  ["weak", "item9.txt", "课堂通知：下周展示代码评审的历史，请把议题发给老师。", "KEEP"],
+  ["weak", "item10.txt", "Check-in desk. Please take a seat while waiting for the next available operator.", "KEEP"]
+]
